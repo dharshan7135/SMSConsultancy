@@ -56,7 +56,9 @@ api.interceptors.response.use(
     if (error.response?.status === 401 && !error.config?.url?.includes('/auth/login')) {
       localStorage.removeItem('smartmart_staff_token');
       localStorage.removeItem('smartmart_staff_user');
-      if (!window.location.pathname.startsWith('/shop') && window.location.pathname !== '/login') {
+      const p = window.location.pathname;
+      const isPublicStorefront = p === '/' || p.startsWith('/product/') || p.startsWith('/shop') || p === '/login';
+      if (!isPublicStorefront) {
         window.location.href = '/login';
       }
     }

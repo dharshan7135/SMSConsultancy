@@ -4,6 +4,9 @@ const checkoutSchema = z.object({
   idempotencyKey: z.string().min(4).max(100).optional().nullable(),
   customerId: z.coerce.number().int().positive().optional().nullable(),
   discountAmount: z.coerce.number().min(0).default(0),
+  freightCharges: z.coerce.number().min(0).default(0),
+  roundOff: z.coerce.number().default(0),
+  inclusiveOfTax: z.boolean().optional().default(false),
   redeemPoints: z.coerce.number().int().min(0).default(0),
   creditDueDate: z.string().optional().nullable(),
   notes: z.string().max(300).optional().nullable(),
@@ -12,6 +15,7 @@ const checkoutSchema = z.object({
       z.object({
         productId: z.coerce.number().int().positive(),
         quantity: z.coerce.number().positive('Quantity must be > 0'),
+        unitPrice: z.coerce.number().positive().optional(),
         discountAmount: z.coerce.number().min(0).default(0),
       })
     )

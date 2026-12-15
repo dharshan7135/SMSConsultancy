@@ -4,7 +4,7 @@ export const STORE_SETTINGS_DEFAULT = {
   id: 1,
   storeName: APP_DEFAULTS.storeName,
   tagline: 'Fresh Groceries, Provisions & Home Essentials',
-  address: `42, Bazaar Street, RS Puram, ${APP_DEFAULTS.defaultCity} - 641002, ${APP_DEFAULTS.defaultState}`,
+  address: '116/106, UDUMALAI ROAD, DHARAPURAM, Tamil Nadu',
   phone: '+91 98422 54321',
   email: 'contact@srimuruganstores.in',
   gstin: '33AABCS1429B1Z5',
@@ -79,20 +79,6 @@ export const ROLES_SEED = [
     ],
   },
   {
-    id: 3,
-    name: 'CASHIER',
-    displayName: 'Cashier',
-    description: 'Operates POS billing, customer selection, credit payments, receipts, and returns.',
-    isSystem: true,
-    permissionCodes: [
-      'dashboard.view',
-      'pos.access', 'sales.view', 'sales.return',
-      'products.view', 'inventory.view',
-      'customers.view', 'customers.write', 'loyalty.manage', 'credit.manage',
-      'orders.view',
-    ],
-  },
-  {
     id: 4,
     name: 'INVENTORY_MANAGER',
     displayName: 'Inventory Manager',
@@ -104,6 +90,20 @@ export const ROLES_SEED = [
       'inventory.view', 'inventory.adjust', 'expiry.manage',
       'suppliers.view', 'purchases.view', 'purchases.write',
       'orders.view',
+    ],
+  },
+  {
+    id: 5,
+    name: 'BILLING_MANAGER',
+    displayName: 'Billing Manager',
+    description: 'Manages GST retail billing, POS counter, online order invoicing, customer accounts, returns, and sales registers.',
+    isSystem: true,
+    permissionCodes: [
+      'dashboard.view', 'reports.view',
+      'pos.access', 'pos.discount', 'sales.view', 'sales.cancel', 'sales.return',
+      'products.view', 'inventory.view',
+      'customers.view', 'customers.write', 'loyalty.manage', 'credit.manage',
+      'orders.view', 'orders.manage',
     ],
   },
 ];
@@ -341,8 +341,8 @@ export function buildInitialMockDb() {
   const staffSpecs = [
     [1, 'owner@srimurugan.in', 'Muruganandam S', '9842200001', 1, 'EMP-001', 'Store Owner', 'Management', 0],
     [2, 'manager@srimurugan.in', 'Selvakumar R', '9842200002', 2, 'EMP-002', 'Store Manager', 'Operations', 38000],
-    [3, 'cashier@srimurugan.in', 'Kavya Natarajan', '9842200003', 3, 'EMP-003', 'Senior Cashier', 'Billing', 20000],
     [4, 'inventory@srimurugan.in', 'Arunachalam P', '9842200004', 4, 'EMP-004', 'Inventory Lead', 'Warehouse', 24000],
+    [5, 'billing@srimurugan.in', 'Karthikeyan M', '9842200005', 5, 'EMP-005', 'Billing Manager', 'Billing', 28000],
   ];
 
   const users = staffSpecs.map(([id, email, fullName, phone, roleId]) => ({
@@ -410,12 +410,29 @@ export function buildInitialMockDb() {
   let nextInvTxnId = 1;
   let nextSupProdId = 1;
 
+  const categoryRackMap = {
+    'Dairy Products': 1,
+    'Oil and Ghee': 2,
+    Spices: 3,
+    'Rice and Grains': 4,
+    'Pulses & Lentils': 5,
+    Snacks: 6,
+    Beverages: 7,
+    'Personal Care': 8,
+    'Household Items': 9,
+    'Cleaning Products': 10,
+  };
+  const categoryItemCounter = new Map();
+
   RAW_PRODUCTS.forEach(([name, cat, brand, unit, purchasePrice, sellingPrice, mrp, taxRate, minStock], i) => {
     const id = i + 1;
     const num = String(i + 101).padStart(4, '0');
     const prefix = cat.replace(/[^a-zA-Z]/g, '').slice(0, 3).toUpperCase();
     const sku = `SM-${prefix}-${num}`;
     const trackExpiry = !['Household Items', 'Cleaning Products'].includes(cat);
+    const rackNum = categoryRackMap[cat] || ((catByName.get(cat)?.id || 1) % 10) + 1;
+    const seqInCat = (categoryItemCounter.get(cat) || 0) + 1;
+    categoryItemCounter.set(cat, seqInCat);
 
     const prod = {
       id,
@@ -431,6 +448,8 @@ export function buildInitialMockDb() {
       mrp,
       taxRate,
       hsnCode: taxRate === 0 ? '1006' : taxRate === 5 ? '1515' : '2106',
+      rack: `Rack ${rackNum}`,
+      rackNo: `${rackNum}${String(seqInCat).padStart(2, '0')}`,
       minStockLevel: minStock,
       trackExpiry,
       isActive: true,

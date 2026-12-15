@@ -115,6 +115,12 @@ async function getDashboardOverview() {
       where: { isActive: true },
       include: {
         category: true,
+        unit: { select: { shortCode: true } },
+        supplierProducts: {
+          include: { supplier: { select: { id: true, businessName: true, supplierCode: true } } },
+          orderBy: { isPreferred: 'desc' },
+          take: 1,
+        },
         batches: { where: { status: { not: 'DISCARDED' } } },
       },
     }),
@@ -261,12 +267,18 @@ async function getDashboardOverview() {
     else inStockCount += 1;
     if (stock.availableStock <= Number(p.minStockLevel)) {
       lowStockCount += 1;
+      const minLevel = Number(p.minStockLevel || 0);
+      const recommendedOrderQty = Math.max(10, Math.ceil(Math.max(minLevel * 2, minLevel + 10) - stock.availableStock));
       lowStockItems.push({
         id: p.id,
         name: p.name,
         sku: p.sku,
         availableStock: stock.availableStock,
-        minStockLevel: Number(p.minStockLevel),
+        minStockLevel: minLevel,
+        recommendedOrderQty,
+        preferredSupplier: p.supplierProducts?.[0]?.supplier || null,
+        purchasePrice: Number(p.purchasePrice || 0),
+        unitShortCode: p.unit?.shortCode || '',
       });
     }
   }

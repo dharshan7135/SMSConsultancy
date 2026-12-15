@@ -6,8 +6,14 @@ const AppError = require('../utils/AppError');
 const { createAuditLog } = require('./auditService');
 
 async function loginStaff({ email, password, ipAddress, userAgent }) {
-  const user = await prisma.user.findUnique({
-    where: { email: email.toLowerCase().trim() },
+  const identifier = String(email || '').trim();
+  const user = await prisma.user.findFirst({
+    where: {
+      OR: [
+        { email: identifier.toLowerCase() },
+        { employee: { is: { employeeCode: identifier.toUpperCase() } } },
+      ],
+    },
     include: {
       role: {
         include: {

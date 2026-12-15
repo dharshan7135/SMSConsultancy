@@ -73,7 +73,11 @@ async function loginCustomer({ phoneOrEmail, password }) {
   const input = phoneOrEmail.trim();
   const customer = await prisma.customer.findFirst({
     where: {
-      OR: [{ phone: input }, { email: input.toLowerCase() }],
+      OR: [
+        { phone: input },
+        { email: input.toLowerCase() },
+        { customerCode: input.toUpperCase() },
+      ],
     },
     include: { addresses: true, loyaltyAccount: true },
   });
@@ -200,6 +204,7 @@ async function placeOnlineOrder(customerId, payload) {
     let taxAmount = 0;
     const orderItems = [];
     const now = new Date();
+    const requestedByProduct = new Map();
 
     for (const item of payload.items) {
       const product = await tx.product.findUnique({
@@ -219,8 +224,10 @@ async function placeOnlineOrder(customerId, payload) {
         throw new AppError(`Product #${item.productId} is unavailable.`, 400);
       }
 
+      const nextReq = (requestedByProduct.get(product.id) || 0) + Number(item.quantity);
+      requestedByProduct.set(product.id, nextReq);
       const stock = computeProductStock(product.batches);
-      if (stock.availableStock < item.quantity) {
+      if (stock.availableStock < nextReq) {
         throw new AppError(
           `Insufficient stock for "${product.name}". Available: ${stock.availableStock}.`,
           400
@@ -238,6 +245,7 @@ async function placeOnlineOrder(customerId, payload) {
 
       orderItems.push({
         productId: product.id,
+        productName: product.name,
         quantity: item.quantity,
         unitPrice,
         taxRate,
@@ -255,7 +263,13 @@ async function placeOnlineOrder(customerId, payload) {
     const count = await tx.onlineOrder.count();
     const orderNumber = `ORD-${new Date().getFullYear()}-${String(count + 1001).padStart(4, '0')}`;
 
-    const order = await tx.onlineOrder.create({
+    const staffUser = await tx.user.findFirst({
+      where: { isActive: true },
+      orderBy: { id: 'asc' },
+      select: { id: true },
+    });
+
+    const createdOrder = await tx.onlineOrder.create({
       data: {
         orderNumber,
         customerId,
@@ -269,7 +283,9 @@ async function placeOnlineOrder(customerId, payload) {
         deliveryFee,
         totalAmount,
         notes: payload.notes || null,
-        items: { create: orderItems },
+        items: {
+          create: orderItems.map(({ productName, ...dbItem }) => dbItem),
+        },
       },
       include: {
         customer: { select: { id: true, fullName: true, phone: true } },
@@ -278,14 +294,103 @@ async function placeOnlineOrder(customerId, payload) {
       },
     });
 
+    let linkedSale = null;
+    if (staffUser) {
+      const prefix = settings?.invoicePrefix || 'SMS';
+      const nextNum = settings?.nextInvoiceNumber || 1001;
+      const invoiceNumber = `${prefix}-${new Date().getFullYear()}-${String(nextNum).padStart(5, '0')}`;
+      if (settings) {
+        await tx.storeSettings.update({ where: { id: 1 }, data: { nextInvoiceNumber: nextNum + 1 } });
+      }
+
+      linkedSale = await tx.sale.create({
+        data: {
+          invoiceNumber,
+          customerId,
+          cashierId: staffUser.id,
+          channel: 'ONLINE',
+          status: 'COMPLETED',
+          subtotal,
+          discountAmount: 0,
+          loyaltyDiscount: 0,
+          taxAmount,
+          totalAmount,
+          paidAmount: 0,
+          creditAmount: 0,
+          notes: `Website Order ${orderNumber} (${payload.fulfillmentType})`,
+        },
+      });
+
+      for (const item of orderItems) {
+        const allocations = await deductStockFefo(tx, {
+          productId: item.productId,
+          quantity: Number(item.quantity),
+          referenceType: 'ONLINE_ORDER',
+          referenceId: createdOrder.id,
+          userId: null,
+          reason: `Website Order ${orderNumber} by ${createdOrder.customer.fullName}`,
+          type: 'SALE',
+          useReservedFirst: false,
+        });
+
+        for (const alloc of allocations) {
+          const proportion = alloc.quantity / Number(item.quantity);
+          const allocTax = roundMoney(Number(item.taxAmount) * proportion);
+          const net = roundMoney(alloc.quantity * Number(item.unitPrice));
+          await tx.saleItem.create({
+            data: {
+              saleId: linkedSale.id,
+              productId: item.productId,
+              batchId: alloc.batchId,
+              quantity: alloc.quantity,
+              unitPrice: item.unitPrice,
+              costPrice: alloc.costPrice,
+              discountAmount: 0,
+              taxRate: item.taxRate,
+              taxAmount: allocTax,
+              totalAmount: roundMoney(net + allocTax),
+            },
+          });
+        }
+      }
+
+      await tx.payment.create({
+        data: {
+          saleId: linkedSale.id,
+          method: payload.paymentMethod,
+          amount: totalAmount,
+          status: 'PENDING',
+        },
+      });
+
+      await tx.onlineOrder.update({
+        where: { id: createdOrder.id },
+        data: { saleId: linkedSale.id },
+      });
+    }
+
+    const order = linkedSale
+      ? { ...createdOrder, saleId: linkedSale.id, sale: { id: linkedSale.id, invoiceNumber: linkedSale.invoiceNumber } }
+      : createdOrder;
+
+    const itemSummary = orderItems.slice(0, 3).map((i) => `${i.productName} x${i.quantity}`).join(', ');
     await createNotification(
       {
         category: 'ONLINE_ORDER',
         severity: 'INFO',
-        title: `New Online Order: ${orderNumber}`,
-        message: `${order.customer.fullName} placed a ${order.fulfillmentType.toLowerCase()} order for Rs. ${totalAmount.toFixed(2)}.`,
+        title: `New Website Order: ${orderNumber}${linkedSale ? ` (${linkedSale.invoiceNumber})` : ''}`,
+        message: `${order.customer.fullName} ordered ${itemSummary}${orderItems.length > 3 ? ` +${orderItems.length - 3} more` : ''} (Rs. ${totalAmount.toFixed(2)}). Stock deducted & daily sales updated.`,
         entityType: 'ONLINE_ORDER',
         entityId: order.id,
+        metadata: {
+          orderId: order.id,
+          orderNumber,
+          saleId: linkedSale?.id || null,
+          invoiceNumber: linkedSale?.invoiceNumber || null,
+          customerId,
+          customerName: order.customer.fullName,
+          totalAmount,
+        },
       },
       tx
     );
@@ -441,14 +546,60 @@ async function updateOrderStatus(orderId, payload, userId, ipAddress) {
 
     const reservedStatuses = ['CONFIRMED', 'PREPARING', 'READY_FOR_PICKUP', 'OUT_FOR_DELIVERY'];
 
-    // Reserve stock upon first confirmation
-    if (order.status === 'PENDING' && payload.status === 'CONFIRMED') {
+    // Reserve stock upon first confirmation only if not already sold/deducted at checkout
+    if (order.status === 'PENDING' && payload.status === 'CONFIRMED' && !order.saleId) {
       await reserveOrderStock(tx, order);
     }
 
     // Handle cancellation
     if (payload.status === 'CANCELLED') {
-      if (reservedStatuses.includes(order.status)) {
+      if (order.saleId) {
+        const linkedSale = await tx.sale.findUnique({
+          where: { id: order.saleId },
+          include: { items: true },
+        });
+        if (linkedSale && linkedSale.status !== 'CANCELLED') {
+          await tx.sale.update({
+            where: { id: linkedSale.id },
+            data: {
+              status: 'CANCELLED',
+              cancelledAt: new Date(),
+              cancelReason: payload.cancellationReason || `Cancelled online order ${order.orderNumber}`,
+            },
+          });
+          await tx.payment.updateMany({
+            where: { saleId: linkedSale.id, status: 'PAID' },
+            data: { status: 'REFUNDED' },
+          });
+          for (const sItem of linkedSale.items) {
+            if (sItem.batchId) {
+              const batch = await tx.productBatch.findUnique({ where: { id: sItem.batchId } });
+              if (batch) {
+                const nextAvail = Number((Number(batch.availableQty) + Number(sItem.quantity)).toFixed(3));
+                await tx.productBatch.update({
+                  where: { id: batch.id },
+                  data: { availableQty: nextAvail, status: 'ACTIVE' },
+                });
+                await tx.inventoryTransaction.create({
+                  data: {
+                    productId: sItem.productId,
+                    batchId: batch.id,
+                    type: 'SALE_RETURN',
+                    quantityChange: Number(sItem.quantity),
+                    balanceAfter: nextAvail,
+                    unitCost: batch.costPrice,
+                    location: batch.location,
+                    referenceType: 'ONLINE_ORDER',
+                    referenceId: order.id,
+                    reason: `Restored stock from cancelled online order ${order.orderNumber}`,
+                    createdById: userId,
+                  },
+                });
+              }
+            }
+          }
+        }
+      } else if (reservedStatuses.includes(order.status)) {
         await releaseOrderStock(tx, order);
       }
       const updated = await tx.onlineOrder.update({
@@ -476,9 +627,45 @@ async function updateOrderStatus(orderId, payload, userId, ipAddress) {
       return updated;
     }
 
-    // Handle delivery completion -> deduct stock & create Sale record
+    // Handle delivery completion -> finalize payment (or deduct stock & create Sale for legacy orders)
     let linkedSaleId = order.saleId;
-    if (payload.status === 'DELIVERED' && !order.saleId) {
+    if (payload.status === 'DELIVERED' && order.saleId) {
+      await tx.sale.update({
+        where: { id: order.saleId },
+        data: { paidAmount: order.totalAmount },
+      });
+      await tx.payment.updateMany({
+        where: { saleId: order.saleId, status: 'PENDING' },
+        data: { status: 'PAID', paidAt: new Date() },
+      });
+      if (order.customer?.loyaltyAccount && order.paymentStatus !== 'PAID') {
+        const settings = await tx.storeSettings.findUnique({ where: { id: 1 } });
+        const ptsPer100 = settings?.loyaltyPointsPer100 ?? 2;
+        const earned = Math.floor((Number(order.totalAmount) / 100) * ptsPer100);
+        if (earned > 0) {
+          const newBal = order.customer.loyaltyAccount.pointsBalance + earned;
+          const newLife = order.customer.loyaltyAccount.lifetimePoints + earned;
+          await tx.loyaltyAccount.update({
+            where: { id: order.customer.loyaltyAccount.id },
+            data: {
+              pointsBalance: newBal,
+              lifetimePoints: newLife,
+              tier: determineLoyaltyTier(newLife, settings),
+            },
+          });
+          await tx.loyaltyTransaction.create({
+            data: {
+              loyaltyAccountId: order.customer.loyaltyAccount.id,
+              saleId: order.saleId,
+              type: 'EARN',
+              points: earned,
+              rupeeValue: roundMoney(earned * Number(settings?.loyaltyPointValueInr ?? 1)),
+              description: `Earned on Online Order ${order.orderNumber}`,
+            },
+          });
+        }
+      }
+    } else if (payload.status === 'DELIVERED' && !order.saleId) {
       // Ensure stock was reserved if jumping directly from PENDING
       const useReserved = reservedStatuses.includes(order.status);
       const settings = await tx.storeSettings.findUnique({ where: { id: 1 } });

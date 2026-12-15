@@ -6,6 +6,7 @@ import { formatINR, formatDateIN, formatDateTimeIN } from '../../utils/formatter
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
+import { MorphingInfinity } from '@/components/loading-ui/morphing-infinity';
 
 export function ProductDetailPage() {
   const { id } = useParams();
@@ -27,7 +28,7 @@ export function ProductDetailPage() {
     })();
   }, [id]);
 
-  if (loading) return <div className="erp-card p-8 text-sm">Loading product details...</div>;
+  if (loading) return <MorphingInfinity className="size-20" containerClassName="min-h-[260px]" />;
   if (error) return <div className="erp-card p-8 text-sm" style={{ color: 'var(--color-danger)' }}>{error}</div>;
   if (!product) return null;
 

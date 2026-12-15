@@ -34,11 +34,13 @@ import {
   IndianRupee,
 } from 'lucide-react';
 import { api, getErrorMessage } from '../../services/api';
+import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { formatINR, formatINRCompact, formatDateIN, formatDateTimeIN } from '../../utils/formatters';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
+import { MorphingInfinity } from '@/components/loading-ui/morphing-infinity';
 import { AnalyticsPage } from './AnalyticsPage';
 
 const PIE_COLORS = ['var(--color-ink)', 'var(--color-accent)', 'var(--color-tertiary)', 'var(--color-success)', 'var(--color-warning)', 'var(--color-info)'];
@@ -51,6 +53,7 @@ const ACTIVITY_TONE = {
 };
 
 export function DashboardPage() {
+  const { hasPermission } = useAuth();
   const { t, lang, productName, categoryName } = useLanguage();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -79,11 +82,7 @@ export function DashboardPage() {
     return (
       <div className="space-y-4">
         <PageHeader title="Store Operations Cockpit" subtitle="Loading live store metrics..." />
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-          {[...Array(8)].map((_, i) => (
-            <div key={i} className="erp-card h-28 animate-pulse" />
-          ))}
-        </div>
+        <MorphingInfinity className="size-24" containerClassName="min-h-[320px]" />
       </div>
     );
   }
@@ -199,16 +198,20 @@ export function DashboardPage() {
             <Button variant="secondary" size="sm" onClick={loadDashboard}>
               <RefreshCw className="h-3.5 w-3.5" /> {t('common.refresh')}
             </Button>
-            <Link to="/credit">
-              <Button variant="secondary" size="sm">
-                <IndianRupee className="h-3.5 w-3.5" /> {t('dashboard.collectDue')}
-              </Button>
-            </Link>
-            <Link to="/billing">
-              <Button size="sm">
-                <ScanBarcode className="h-3.5 w-3.5" /> {t('dashboard.openBilling')}
-              </Button>
-            </Link>
+            {hasPermission('credit.manage') && (
+              <Link to="/credit">
+                <Button variant="secondary" size="sm">
+                  <IndianRupee className="h-3.5 w-3.5" /> {t('dashboard.collectDue')}
+                </Button>
+              </Link>
+            )}
+            {hasPermission('pos.access') && (
+              <Link to="/billing">
+                <Button size="sm">
+                  <ScanBarcode className="h-3.5 w-3.5" /> {t('dashboard.openBilling')}
+                </Button>
+              </Link>
+            )}
           </>
         }
       />
@@ -257,11 +260,11 @@ export function DashboardPage() {
         role="tablist"
       >
         {[
-          { id: 'overview', label: t('dashboard.tabs.overview') },
-          { id: 'analytics', label: lang === 'ta' ? 'விற்பனை பகுப்பாய்வு & BI' : 'Sales Analytics & BI' },
-          { id: 'financials', label: t('dashboard.tabs.financials') },
-          { id: 'operations', label: t('dashboard.tabs.operations') },
-        ].map((tb) => {
+          { id: 'overview', label: t('dashboard.tabs.overview'), allowed: true },
+          { id: 'analytics', label: lang === 'ta' ? 'விற்பனை பகுப்பாய்வு & BI' : 'Sales Analytics & BI', allowed: hasPermission('reports.view') },
+          { id: 'financials', label: t('dashboard.tabs.financials'), allowed: hasPermission('reports.financial') },
+          { id: 'operations', label: t('dashboard.tabs.operations'), allowed: true },
+        ].filter((tb) => tb.allowed).map((tb) => {
           const active = activeTab === tb.id;
           return (
             <button
@@ -464,17 +467,36 @@ export function DashboardPage() {
                   <p className="text-xs py-2" style={{ color: 'var(--color-ink-muted)' }}>{t('dashboard.allAboveThreshold')}</p>
                 ) : (
                   <div className="divide-y text-xs" style={{ borderColor: 'var(--color-border)' }}>
-                    {alerts.lowStockItems.map((item) => (
-                      <div key={item.id} className="py-2 flex items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="font-medium truncate">{productName(item)}</div>
-                          <div className="font-mono-num text-[11px]" style={{ color: 'var(--color-ink-muted)' }}>{item.sku}</div>
+                    {alerts.lowStockItems.map((item) => {
+                      const recQty =
+                        item.recommendedOrderQty ??
+                        Math.max(10, Math.ceil(Math.max(Number(item.minStockLevel || 0) * 2, Number(item.minStockLevel || 0) + 10) - Number(item.availableStock || 0)));
+                      return (
+                        <div key={item.id} className="py-2 flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="font-medium truncate">{productName(item)}</div>
+                            <div className="text-[11px] truncate" style={{ color: 'var(--color-ink-muted)' }}>
+                              <span className="font-mono-num">{item.sku}</span>
+                              {` · Need +${recQty}${item.unitShortCode ? ` ${item.unitShortCode}` : ''}`}
+                              {item.preferredSupplier?.businessName ? ` · ${item.preferredSupplier.businessName}` : ''}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <Badge tone={item.availableStock === 0 ? 'danger' : 'warning'}>
+                              {item.availableStock} / {item.minStockLevel}
+                            </Badge>
+                            <Link
+                              to="/suppliers?newOrder=1"
+                              className="rounded px-2 py-0.5 text-[11px] font-semibold border hover:opacity-80"
+                              style={{ borderColor: 'var(--color-border)', color: 'var(--color-ink)' }}
+                              title="Create supplier purchase order for required stock"
+                            >
+                              Reorder
+                            </Link>
+                          </div>
                         </div>
-                        <Badge tone={item.availableStock === 0 ? 'danger' : 'warning'}>
-                          {item.availableStock} / {item.minStockLevel}
-                        </Badge>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -650,12 +672,24 @@ export function DashboardPage() {
             <span className="text-xs font-bold uppercase tracking-wider px-2" style={{ color: 'var(--color-ink-muted)' }}>
               Quick Launch:
             </span>
-            <Link to="/billing"><Button size="sm"><ScanBarcode className="h-3.5 w-3.5" /> Create New Bill</Button></Link>
-            <Link to="/inventory?new=1"><Button variant="secondary" size="sm"><Plus className="h-3.5 w-3.5" /> Add Product</Button></Link>
-            <Link to="/suppliers?newOrder=1"><Button variant="secondary" size="sm"><ClipboardList className="h-3.5 w-3.5" /> Order from Supplier</Button></Link>
-            <Link to="/customers?new=1"><Button variant="secondary" size="sm"><UserPlus className="h-3.5 w-3.5" /> Add Customer</Button></Link>
-            <Link to="/inventory?lowStockOnly=true"><Button variant="secondary" size="sm"><AlertTriangle className="h-3.5 w-3.5" /> View Low Stock</Button></Link>
-            <Link to="/billing?tab=online"><Button variant="secondary" size="sm"><ClockAlert className="h-3.5 w-3.5" /> Online Orders</Button></Link>
+            {hasPermission('pos.access') && (
+              <Link to="/billing"><Button size="sm"><ScanBarcode className="h-3.5 w-3.5" /> Create New Bill</Button></Link>
+            )}
+            {hasPermission('products.write') && (
+              <Link to="/inventory?new=1"><Button variant="secondary" size="sm"><Plus className="h-3.5 w-3.5" /> Add Product</Button></Link>
+            )}
+            {hasPermission('purchases.write') && (
+              <Link to="/suppliers?newOrder=1"><Button variant="secondary" size="sm"><ClipboardList className="h-3.5 w-3.5" /> Order from Supplier</Button></Link>
+            )}
+            {hasPermission('customers.write') && (
+              <Link to="/customers?new=1"><Button variant="secondary" size="sm"><UserPlus className="h-3.5 w-3.5" /> Add Customer</Button></Link>
+            )}
+            {hasPermission('inventory.view') && (
+              <Link to="/inventory?lowStockOnly=true"><Button variant="secondary" size="sm"><AlertTriangle className="h-3.5 w-3.5" /> View Low Stock</Button></Link>
+            )}
+            {hasPermission('orders.view') && (
+              <Link to="/billing?tab=online"><Button variant="secondary" size="sm"><ClockAlert className="h-3.5 w-3.5" /> Online Orders</Button></Link>
+            )}
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">

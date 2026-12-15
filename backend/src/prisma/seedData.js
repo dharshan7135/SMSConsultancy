@@ -288,7 +288,7 @@ async function seedDatabase({ resetDemoOnly = false, actorUserId = null } = {}) 
       id: 1,
       storeName: 'Sri Murugan Stores (SmartMart)',
       tagline: 'Fresh Groceries, Provisions & Home Essentials',
-      address: '42, Bazaar Street, RS Puram, Coimbatore - 641002, Tamil Nadu',
+      address: '116/106, UDUMALAI ROAD, DHARAPURAM, Tamil Nadu',
       phone: '+91 98422 54321',
       email: 'contact@srimuruganstores.in',
       gstin: '33AABCS1429B1Z5',
@@ -339,8 +339,8 @@ async function seedDatabase({ resetDemoOnly = false, actorUserId = null } = {}) 
   const staffSpecs = [
     ['owner@srimurugan.in', 'Muruganandam S', '9842200001', 'SUPER_ADMIN', 'EMP-001', 'Store Owner', 'Management', 0],
     ['manager@srimurugan.in', 'Selvakumar R', '9842200002', 'STORE_MANAGER', 'EMP-002', 'Store Manager', 'Operations', 38000],
-    ['cashier@srimurugan.in', 'Kavya Natarajan', '9842200003', 'CASHIER', 'EMP-003', 'Senior Cashier', 'Billing', 20000],
     ['inventory@srimurugan.in', 'Arunachalam P', '9842200004', 'INVENTORY_MANAGER', 'EMP-004', 'Inventory Lead', 'Warehouse', 24000],
+    ['billing@srimurugan.in', 'Karthikeyan M', '9842200005', 'BILLING_MANAGER', 'EMP-005', 'Billing Manager', 'Billing', 28000],
   ];
 
   const users = [];

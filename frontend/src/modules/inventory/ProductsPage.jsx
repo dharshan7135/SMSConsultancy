@@ -28,6 +28,8 @@ const EMPTY_FORM = {
   mrp: '',
   taxRate: '5',
   hsnCode: '',
+  rack: '',
+  rackNo: '',
   minStockLevel: '10',
   imageUrl: '',
   trackExpiry: true,
@@ -148,6 +150,8 @@ export function ProductsPage({ embedded = false }) {
       mrp: p.mrp,
       taxRate: p.taxRate,
       hsnCode: p.hsnCode || '',
+      rack: p.rack || '',
+      rackNo: p.rackNo || '',
       minStockLevel: p.minStockLevel,
       imageUrl: p.imageUrl || '',
       trackExpiry: p.trackExpiry,
@@ -328,27 +332,34 @@ export function ProductsPage({ embedded = false }) {
       key: 'name',
       label: t('products.productCol'),
       render: (r) => (
-        <div className="flex items-center gap-2.5 min-w-[210px]">
+        <div className="flex items-center gap-2 min-w-0 max-w-[185px]">
           <img
             src={getProductImageUrl(r)}
             alt={productName(r)}
-            className="w-10 h-8 rounded object-cover border shrink-0"
+            className="w-9 h-7 rounded object-cover border shrink-0"
             style={{ borderColor: 'var(--color-border)' }}
           />
           <div className="min-w-0">
             <Link to={`/products/${r.id}`} className="font-medium hover:underline block truncate" style={{ color: 'var(--color-ink)' }}>
               {productName(r)}
             </Link>
-            <div className="font-mono-num text-[11px] truncate" style={{ color: 'var(--color-ink-muted)' }}>
-              {r.sku} {r.barcode ? `· ${r.barcode}` : ''}
-              {r.suppliers?.length > 0 ? ` · ${r.suppliers[0].businessName}` : ''}
+            <div className="font-mono-num text-[10px] truncate" style={{ color: 'var(--color-ink-muted)' }}>
+              {r.sku} {r.rack ? `· ${r.rack}` : ''}{r.rackNo ? ` #${r.rackNo}` : ''}
             </div>
           </div>
         </div>
       ),
     },
-    { key: 'category', label: t('products.categoryCol'), render: (r) => categoryName(r.category) || '—' },
-    { key: 'brand', label: t('products.brandCol'), render: (r) => brandName(r.brand) || '—' },
+    {
+      key: 'category',
+      label: t('products.categoryCol'),
+      render: (r) => <span className="block max-w-[95px] truncate">{categoryName(r.category) || '—'}</span>,
+    },
+    {
+      key: 'brand',
+      label: t('products.brandCol'),
+      render: (r) => <span className="block max-w-[85px] truncate">{brandName(r.brand) || '—'}</span>,
+    },
     { key: 'purchasePrice', label: t('products.costCol'), align: 'right', mono: true, render: (r) => formatINR(r.purchasePrice) },
     { key: 'sellingPrice', label: t('products.sellingCol'), align: 'right', mono: true, render: (r) => formatINR(r.sellingPrice) },
     { key: 'taxRate', label: t('products.gstCol'), align: 'right', mono: true, render: (r) => `${r.taxRate}%` },
@@ -675,6 +686,28 @@ export function ProductsPage({ embedded = false }) {
               required
               value={form.minStockLevel}
               onChange={(e) => setForm((f) => ({ ...f, minStockLevel: e.target.value }))}
+              className="w-full rounded-md border px-3 py-2 font-mono-num"
+              style={{ borderColor: 'var(--color-border-strong)' }}
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium mb-1">Storage Rack (Placeholder)</label>
+            <input
+              type="text"
+              placeholder="e.g. Rack 4"
+              value={form.rack}
+              onChange={(e) => setForm((f) => ({ ...f, rack: e.target.value }))}
+              className="w-full rounded-md border px-3 py-2"
+              style={{ borderColor: 'var(--color-border-strong)' }}
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium mb-1">Rack Number / Shelf</label>
+            <input
+              type="text"
+              placeholder="e.g. 402"
+              value={form.rackNo}
+              onChange={(e) => setForm((f) => ({ ...f, rackNo: e.target.value }))}
               className="w-full rounded-md border px-3 py-2 font-mono-num"
               style={{ borderColor: 'var(--color-border-strong)' }}
             />

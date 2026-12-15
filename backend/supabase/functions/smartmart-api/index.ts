@@ -110,9 +110,14 @@ Deno.serve(async (req: Request) => {
 
     // 1. Staff Login
     if (method === "POST" && path === "/auth/login") {
-      const email = String(body.email || "").trim().toLowerCase();
+      const identifier = String(body.email || "").trim().toLowerCase();
       const password = String(body.password || "");
-      const user = (db.users || []).find((u: any) => String(u.email).toLowerCase() === email);
+      const empMatch = (db.employees || []).find(
+        (e: any) => String(e.employeeCode || "").toLowerCase() === identifier
+      );
+      const user = (db.users || []).find(
+        (u: any) => String(u.email).toLowerCase() === identifier || (empMatch && u.id === empMatch.userId)
+      );
       const ok = user && (await verifyPassword(password, user.passwordHash || user.password));
       if (!ok) {
         return jsonResponse({ success: false, message: "Invalid email or password." }, 401);
@@ -276,9 +281,12 @@ Deno.serve(async (req: Request) => {
       const key = String(body.phoneOrEmail || "").trim().toLowerCase();
       const pass = String(body.password || "");
       const cust = (db.customers || []).find(
-        (c: any) => c.phone === key || String(c.email || "").toLowerCase() === key
+        (c: any) =>
+          c.phone === key ||
+          String(c.email || "").toLowerCase() === key ||
+          String(c.customerCode || "").toLowerCase() === key
       );
-      const ok = cust && (await verifyPassword(pass, cust.passwordHash || cust.password || "Customer@123"));
+      const ok = cust && (cust.passwordHash || cust.password) && (await verifyPassword(pass, cust.passwordHash || cust.password));
       if (!ok) {
         return jsonResponse({ success: false, message: "Invalid phone/email or password." }, 401);
       }
@@ -426,15 +434,19 @@ Deno.serve(async (req: Request) => {
       }
 
       const now = new Date();
+      const nowIso = now.toISOString();
       let subtotal = 0;
       let taxAmount = 0;
       let itemIdSeq = nextId((db.onlineOrders || []).flatMap((o: any) => o.items || []));
-      const orderItems = [];
+      const requestedByProduct = new Map<number, number>();
+      const validLines: Array<{ prod: any; qty: number }> = [];
       for (const it of itemsIn) {
         const prod = (db.products || []).find((p: any) => p.id === Number(it.productId) && p.isActive !== false);
         if (!prod) return jsonResponse({ success: false, message: "Product unavailable." }, 404);
         const qty = roundQty(it.quantity);
         if (qty <= 0) continue;
+        const nextReq = roundQty((requestedByProduct.get(prod.id) || 0) + qty);
+        requestedByProduct.set(prod.id, nextReq);
         const avail = roundQty(
           (db.batches || [])
             .filter(
@@ -445,13 +457,123 @@ Deno.serve(async (req: Request) => {
             )
             .reduce((s: number, b: any) => s + Math.max(0, Number(b.availableQty || 0) - Number(b.reservedQty || 0)), 0)
         );
-        if (avail < qty) {
+        if (avail + 1e-6 < nextReq) {
           return jsonResponse({ success: false, message: `Insufficient stock for ${prod.name}. Available: ${avail}.` }, 400);
         }
+        validLines.push({ prod, qty });
+      }
+      if (!validLines.length) return jsonResponse({ success: false, message: "Cart contains no valid items." }, 400);
+
+      const orderId = nextId(db.onlineOrders || []);
+      const orderNumber = `ORD-${now.getFullYear()}-${String(1000 + orderId)}`;
+      const fulfillmentType = body.fulfillmentType || "DELIVERY";
+      const paymentMethod = body.paymentMethod || (fulfillmentType === "PICKUP" ? "PAY_AT_STORE" : "COD");
+
+      let txnIdSeq = nextId(db.inventoryTransactions || []);
+      let notifIdSeq = nextId(db.notifications || []);
+      const orderItems: any[] = [];
+      const itemCosts: number[] = [];
+      const invTxnsToInsert: any[] = [];
+      const lowStockNotifsToInsert: any[] = [];
+      const updatedBatchesMap = new Map<number, any>();
+      const unitsMap = new Map((db.units || []).map((u: any) => [u.id, u]));
+      const supProdMap = new Map<number, number>();
+      (db.supplierProducts || []).forEach((sp: any) => {
+        if (!supProdMap.has(sp.productId) || sp.isPreferred) {
+          supProdMap.set(sp.productId, sp.supplierId);
+        }
+      });
+
+      for (const { prod, qty } of validLines) {
         const net = roundMoney(qty * Number(prod.sellingPrice));
         const tax = roundMoney((net * Number(prod.taxRate || 0)) / 100);
         subtotal = roundMoney(subtotal + net);
         taxAmount = roundMoney(taxAmount + tax);
+
+        // Allocate FEFO batches immediately
+        let remaining = qty;
+        let totalCost = 0;
+        const candidates = (db.batches || [])
+          .filter(
+            (b: any) =>
+              b.productId === prod.id &&
+              b.status === "ACTIVE" &&
+              Number(b.availableQty || 0) > 0 &&
+              (!b.expiryDate || new Date(b.expiryDate) > now)
+          )
+          .sort((a: any, b: any) => {
+            if (!a.expiryDate && !b.expiryDate) return a.id - b.id;
+            if (!a.expiryDate) return 1;
+            if (!b.expiryDate) return -1;
+            return new Date(a.expiryDate).getTime() - new Date(b.expiryDate).getTime();
+          });
+
+        for (const batch of candidates) {
+          if (remaining <= 0) break;
+          const availInBatch = Math.max(0, Number(batch.availableQty || 0) - Number(batch.reservedQty || 0));
+          if (availInBatch <= 0) continue;
+          const take = Math.min(remaining, availInBatch);
+          batch.availableQty = roundQty(Number(batch.availableQty || 0) - take);
+          if (batch.availableQty <= 0) batch.status = "DEPLETED";
+          remaining = roundQty(remaining - take);
+          totalCost += take * Number(batch.costPrice || prod.purchasePrice || 0);
+          updatedBatchesMap.set(batch.id, batch);
+
+          invTxnsToInsert.push({
+            id: txnIdSeq++,
+            productId: prod.id,
+            batchId: batch.id,
+            type: "SALE_OUT",
+            quantityChange: -take,
+            balanceAfter: batch.availableQty,
+            unitCost: Number(batch.costPrice || 0),
+            location: batch.location || "MAIN_STORE",
+            referenceType: "ONLINE_ORDER",
+            referenceId: orderId,
+            reason: `Website order ${orderNumber} by ${cust.fullName}`,
+            createdById: null,
+            createdAt: nowIso,
+            isDemo: false,
+          });
+        }
+
+        const avgCost = qty > 0 ? roundMoney(totalCost / qty) : Number(prod.purchasePrice || 0);
+        itemCosts.push(avgCost || Number(prod.purchasePrice || 0));
+
+        // Check low-stock requirement after deduction
+        const postAvail = roundQty(
+          (db.batches || [])
+            .filter(
+              (b: any) =>
+                b.productId === prod.id &&
+                b.status === "ACTIVE" &&
+                (!b.expiryDate || new Date(b.expiryDate) > now)
+            )
+            .reduce((sum: number, b: any) => sum + Number(b.availableQty || 0), 0)
+        );
+        const minLevel = Number(prod.minStockLevel ?? 10);
+        if (postAvail <= minLevel) {
+          const unitShort = unitsMap.get(prod.unitId)?.shortCode || "";
+          lowStockNotifsToInsert.push({
+            id: notifIdSeq++,
+            category: "LOW_STOCK",
+            severity: postAvail <= 0 ? "CRITICAL" : "WARNING",
+            title: postAvail <= 0 ? `Out of stock: ${prod.name}` : `Low stock: ${prod.name}`,
+            message: `${prod.name} (${prod.sku}) has ${postAvail} ${unitShort} left (min: ${minLevel}).`,
+            entityType: "PRODUCT",
+            entityId: prod.id,
+            isRead: false,
+            isCompleted: false,
+            metadata: { productId: prod.id, productName: prod.name, supplierId: supProdMap.get(prod.id) || null },
+            subtasks: [
+              { id: "st-1", text: "Review current shelf stock", done: false },
+              { id: "st-2", text: "Create supplier Purchase Order", done: false },
+            ],
+            createdAt: nowIso,
+            isDemo: false,
+          });
+        }
+
         orderItems.push({
           id: itemIdSeq++,
           productId: prod.id,
@@ -462,23 +584,85 @@ Deno.serve(async (req: Request) => {
           totalAmount: roundMoney(net + tax),
         });
       }
-      if (!orderItems.length) return jsonResponse({ success: false, message: "Cart contains no valid items." }, 400);
 
-      const fulfillmentType = body.fulfillmentType || "DELIVERY";
       const s = db.settings || {};
       const fee =
         fulfillmentType === "DELIVERY" && subtotal < Number(s.freeDeliveryThreshold ?? 500)
           ? Number(s.deliveryFee ?? 30)
           : 0;
       const totalAmount = roundMoney(subtotal + taxAmount + fee);
-      const orderId = nextId(db.onlineOrders || []);
+
+      // Persist deducted batches & inventory transactions
+      for (const batch of updatedBatchesMap.values()) {
+        const { error: bErr } = await supabase
+          .from("product_batches")
+          .update({ availableQty: batch.availableQty, status: batch.status })
+          .eq("id", batch.id);
+        if (bErr) throw bErr;
+      }
+      if (invTxnsToInsert.length) {
+        const { error: tErr } = await supabase.from("inventory_transactions").insert(invTxnsToInsert);
+        if (tErr) throw tErr;
+      }
+
+      // Immediately create linked ONLINE Sale & increment invoice sequence
+      const saleId = nextId(db.sales || []);
+      const nextInv = Number(s.nextInvoiceNumber || 1001);
+      const invPrefix = s.invoicePrefix || "SMS";
+      const invNum = `${invPrefix}-${now.getFullYear()}-${String(nextInv).padStart(5, "0")}`;
+      if (s.id) {
+        await supabase.from("store_settings").update({ nextInvoiceNumber: nextInv + 1 }).eq("id", s.id);
+      }
+      const fallbackStaffId = (db.users || [])[0]?.id || 1;
+      const sale = {
+        id: saleId,
+        invoiceNumber: invNum,
+        customerId: cust.id,
+        cashierId: fallbackStaffId,
+        channel: "ONLINE",
+        status: "COMPLETED",
+        subtotal,
+        discountAmount: 0,
+        loyaltyDiscount: 0,
+        taxAmount,
+        totalAmount,
+        paidAmount: 0,
+        creditAmount: 0,
+        notes: `Website order ${orderNumber} (${fulfillmentType})`,
+        items: orderItems.map((oi: any, idx: number) => ({
+          id: saleId * 100 + idx + 1,
+          productId: oi.productId,
+          quantity: oi.quantity,
+          unitPrice: oi.unitPrice,
+          costPrice: itemCosts[idx] || 0,
+          discountAmount: 0,
+          taxRate: oi.taxRate,
+          taxAmount: oi.taxAmount,
+          totalAmount: oi.totalAmount,
+        })),
+        payments: [
+          {
+            id: saleId * 10 + 1,
+            method: paymentMethod,
+            amount: totalAmount,
+            status: "PENDING",
+            paidAt: nowIso,
+          },
+        ],
+        returns: [],
+        createdAt: nowIso,
+        isDemo: false,
+      };
+      const { error: sErr } = await supabase.from("sales").insert(sale);
+      if (sErr) throw sErr;
+
       const order = {
         id: orderId,
-        orderNumber: `ORD-${new Date().getFullYear()}-${String(1000 + orderId)}`,
+        orderNumber,
         customerId: cust.id,
         addressId,
         fulfillmentType,
-        paymentMethod: body.paymentMethod || (fulfillmentType === "PICKUP" ? "PAY_AT_STORE" : "COD"),
+        paymentMethod,
         paymentStatus: "PENDING",
         status: "PENDING",
         subtotal,
@@ -486,32 +670,37 @@ Deno.serve(async (req: Request) => {
         deliveryFee: fee,
         totalAmount,
         notes: body.notes || null,
-        saleId: null,
+        saleId,
         items: orderItems,
-        createdAt: new Date().toISOString(),
+        createdAt: nowIso,
         isDemo: false,
       };
       const { error: oErr } = await supabase.from("online_orders").insert(order);
       if (oErr) throw oErr;
 
-      await supabase.from("notifications").insert({
-        id: nextId(db.notifications || []),
-        category: "ONLINE_ORDER",
-        severity: "INFO",
-        title: `New Online Order: ${order.orderNumber}`,
-        message: `${cust.fullName} placed a ${order.fulfillmentType.toLowerCase()} order (INR ${totalAmount.toFixed(2)}).`,
-        entityType: "ONLINE_ORDER",
-        entityId: order.id,
-        isRead: false,
-        isCompleted: false,
-        metadata: { orderId: order.id, orderNumber: order.orderNumber },
-        subtasks: [
-          { id: "st-1", text: "Confirm ordered items & reserve shelf stock", done: false },
-          { id: "st-2", text: "Generate bill & assign delivery/pickup", done: false },
-        ],
-        createdAt: new Date().toISOString(),
-        isDemo: false,
-      });
+      const itemSummary = validLines.slice(0, 3).map((x) => `${x.prod.name} x${x.qty}`).join(", ");
+      const notifRows = [
+        {
+          id: notifIdSeq++,
+          category: "ONLINE_ORDER",
+          severity: "INFO",
+          title: `New Website Order: ${order.orderNumber} (${invNum})`,
+          message: `${cust.fullName} ordered ${itemSummary}${validLines.length > 3 ? ` +${validLines.length - 3} more` : ""} (INR ${totalAmount.toFixed(2)}). Stock deducted & daily sales updated.`,
+          entityType: "ONLINE_ORDER",
+          entityId: order.id,
+          isRead: false,
+          isCompleted: false,
+          metadata: { orderId: order.id, orderNumber: order.orderNumber, saleId, invoiceNumber: invNum, customerId: cust.id, customerName: cust.fullName, totalAmount },
+          subtasks: [
+            { id: "st-1", text: "Confirm ordered items & pack for dispatch", done: false },
+            { id: "st-2", text: "Complete delivery & collect payment", done: false },
+          ],
+          createdAt: nowIso,
+          isDemo: false,
+        },
+        ...lowStockNotifsToInsert,
+      ];
+      await supabase.from("notifications").insert(notifRows);
 
       const prodsMap = new Map((db.products || []).map((p: any) => [p.id, p]));
       const addrMap = new Map((db.addresses || []).map((a: any) => [a.id, a]));

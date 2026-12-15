@@ -26,6 +26,7 @@ import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { Modal } from '../../components/ui/Modal';
 import { BarcodeScannerModal } from '../../components/ui/BarcodeScannerModal';
+import { ThermalReceipt } from '../../components/ui/ThermalReceipt';
 import { getProductImageUrl } from '../../utils/productImages';
 
 const PAYMENT_OPTIONS = [
@@ -781,42 +782,7 @@ export function PosPage() {
       >
         {completedSale && (
           <div className="space-y-4">
-            <div id="printable-receipt" className="border rounded-xl p-4 text-xs space-y-3" style={{ borderColor: 'var(--color-border)' }}>
-              <div className="text-center border-b pb-2" style={{ borderColor: 'var(--color-border)' }}>
-                <div className="font-display font-bold text-sm">{settings?.storeName || 'Sri Murugan Stores'}</div>
-                <div style={{ color: 'var(--color-ink-muted)' }}>{settings?.address}</div>
-                <div className="font-mono-num mt-0.5">GSTIN: {settings?.gstin} · Ph: {settings?.phone}</div>
-              </div>
-              <div className="flex justify-between">
-                <span>Invoice: <strong className="font-mono-num">{completedSale.invoiceNumber}</strong></span>
-                <span>Customer: <strong>{completedSale.customer?.fullName || 'Walk-in'}</strong></span>
-              </div>
-              <table className="w-full text-left border-t border-b" style={{ borderColor: 'var(--color-border)' }}>
-                <thead>
-                  <tr className="border-b" style={{ borderColor: 'var(--color-border)' }}>
-                    <th className="py-1.5">Item</th>
-                    <th className="py-1.5 text-right">Qty</th>
-                    <th className="py-1.5 text-right">Tax</th>
-                    <th className="py-1.5 text-right">Total</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y" style={{ borderColor: 'var(--color-border)' }}>
-                  {completedSale.items.map((it) => (
-                    <tr key={it.id}>
-                      <td className="py-1.5">{it.product?.name}</td>
-                      <td className="py-1.5 text-right font-mono-num">{Number(it.quantity)}</td>
-                      <td className="py-1.5 text-right font-mono-num">{formatINR(it.taxAmount)}</td>
-                      <td className="py-1.5 text-right font-mono-num">{formatINR(it.totalAmount)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <div className="space-y-1 text-right">
-                <div>Subtotal: <span className="font-mono-num">{formatINR(completedSale.subtotal)}</span></div>
-                <div>GST Total: <span className="font-mono-num">{formatINR(completedSale.taxAmount)}</span></div>
-                <div className="text-sm font-bold">Grand Total: <span className="font-mono-num">{formatINR(completedSale.totalAmount)}</span></div>
-              </div>
-            </div>
+            <ThermalReceipt sale={completedSale} settings={settings} />
             <div className="no-print flex justify-end gap-2">
               <Button variant="secondary" onClick={() => window.print()}>
                 <Printer className="h-4 w-4" /> Print Receipt

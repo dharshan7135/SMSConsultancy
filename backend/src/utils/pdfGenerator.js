@@ -8,20 +8,20 @@ function generateSaleInvoicePdf(sale, settings, res) {
   doc.pipe(res);
 
   // Header
-  doc.fontSize(18).font('Helvetica-Bold').text(settings?.storeName || 'Sri Murugan Stores (SmartMart)');
-  doc.fontSize(9).font('Helvetica').fillColor('#475569');
+  doc.fontSize(18).font('Helvetica-Bold').fillColor('#203850').text(settings?.storeName || 'Sri Murugan Stores (SmartMart)');
+  doc.fontSize(9).font('Helvetica').fillColor('#475D73');
   if (settings?.address) doc.text(settings.address);
   doc.text(`Phone: ${settings?.phone || '-'}  |  GSTIN: ${settings?.gstin || '-'}`);
 
   doc.moveUp(2.5);
-  doc.fontSize(16).font('Helvetica-Bold').fillColor('#1e3a8a').text('TAX INVOICE', { align: 'right' });
-  doc.fontSize(9).font('Helvetica').fillColor('#0f172a')
+  doc.fontSize(16).font('Helvetica-Bold').fillColor('#203850').text('TAX INVOICE', { align: 'right' });
+  doc.fontSize(9).font('Helvetica').fillColor('#203850')
     .text(`Invoice No: ${sale.invoiceNumber}`, { align: 'right' })
     .text(`Date: ${formatDateTimeIndia(sale.createdAt)}`, { align: 'right' })
     .text(`Status: ${sale.status}`, { align: 'right' });
 
   doc.moveDown(1.5);
-  doc.moveTo(40, doc.y).lineTo(555, doc.y).strokeColor('#cbd5e1').stroke();
+  doc.moveTo(40, doc.y).lineTo(555, doc.y).strokeColor('#CBC7B4').stroke();
   doc.moveDown(0.75);
 
   // Customer & Cashier
@@ -37,8 +37,8 @@ function generateSaleInvoicePdf(sale, settings, res) {
 
   // Table header
   const tableTop = doc.y;
-  doc.rect(40, tableTop, 515, 22).fill('#f1f5f9');
-  doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(8.5);
+  doc.rect(40, tableTop, 515, 22).fill('#203850');
+  doc.fillColor('#E4E1D0').font('Helvetica-Bold').fontSize(8.5);
   doc.text('#', 48, tableTop + 7, { width: 20 });
   doc.text('Item', 70, tableTop + 7, { width: 195 });
   doc.text('Qty', 270, tableTop + 7, { width: 45, align: 'right' });
@@ -55,7 +55,7 @@ function generateSaleInvoicePdf(sale, settings, res) {
       y = 40;
     }
     const name = item.product?.name || `Product #${item.productId}`;
-    doc.fillColor('#0f172a').text(String(idx + 1), 48, y, { width: 20 });
+    doc.fillColor('#203850').text(String(idx + 1), 48, y, { width: 20 });
     doc.text(name, 70, y, { width: 195 });
     doc.text(`${Number(item.quantity)} ${item.product?.unit?.shortCode || ''}`, 270, y, { width: 45, align: 'right' });
     doc.text(formatInr(item.unitPrice), 320, y, { width: 65, align: 'right' });
@@ -63,7 +63,7 @@ function generateSaleInvoicePdf(sale, settings, res) {
     doc.text(formatInr(item.totalAmount), 460, y, { width: 88, align: 'right' });
 
     y += 20;
-    doc.moveTo(40, y - 4).lineTo(555, y - 4).strokeColor('#e2e8f0').stroke();
+    doc.moveTo(40, y - 4).lineTo(555, y - 4).strokeColor('#CBC7B4').stroke();
   });
 
   y += 10;
@@ -94,14 +94,14 @@ function generateSaleInvoicePdf(sale, settings, res) {
   doc.text(formatInr(sale.totalAmount), 460, y, { width: 88, align: 'right' });
   y += 22;
 
-  doc.font('Helvetica').fontSize(8.5).fillColor('#475569');
+  doc.font('Helvetica').fontSize(8.5).fillColor('#475D73');
   const paymentSummary = (sale.payments || [])
     .map((p) => `${p.method}: ${formatInr(p.amount)}`)
     .join('  |  ');
   doc.text(`Payments: ${paymentSummary || 'None'}`, 40, y);
 
   doc.moveDown(2);
-  doc.fontSize(8.5).fillColor('#64748b').text('Thank you for shopping at Sri Murugan Stores.', { align: 'center' });
+  doc.fontSize(8.5).fillColor('#475D73').text('Thank you for shopping at Sri Murugan Stores.', { align: 'center' });
   doc.end();
 }
 
@@ -111,21 +111,21 @@ function generatePurchaseOrderPdf(po, settings, res) {
   res.setHeader('Content-Disposition', `attachment; filename="PO-${po.poNumber}.pdf"`);
   doc.pipe(res);
 
-  doc.fontSize(18).font('Helvetica-Bold').text(settings?.storeName || 'Sri Murugan Stores (SmartMart)');
-  doc.fontSize(9).font('Helvetica').fillColor('#475569');
+  doc.fontSize(18).font('Helvetica-Bold').fillColor('#203850').text(settings?.storeName || 'Sri Murugan Stores (SmartMart)');
+  doc.fontSize(9).font('Helvetica').fillColor('#475D73');
   if (settings?.address) doc.text(settings.address);
   doc.text(`Phone: ${settings?.phone || '-'}  |  GSTIN: ${settings?.gstin || '-'}`);
 
   doc.moveUp(2.5);
-  doc.fontSize(16).font('Helvetica-Bold').fillColor('#1e3a8a').text('PURCHASE ORDER', { align: 'right' });
-  doc.fontSize(9).font('Helvetica').fillColor('#0f172a')
+  doc.fontSize(16).font('Helvetica-Bold').fillColor('#203850').text('PURCHASE ORDER', { align: 'right' });
+  doc.fontSize(9).font('Helvetica').fillColor('#203850')
     .text(`PO Number: ${po.poNumber}`, { align: 'right' })
     .text(`Order Date: ${formatDateIndia(po.orderDate)}`, { align: 'right' })
     .text(`Expected: ${formatDateIndia(po.expectedDate)}`, { align: 'right' })
     .text(`Status: ${po.status}`, { align: 'right' });
 
   doc.moveDown(1.5);
-  doc.moveTo(40, doc.y).lineTo(555, doc.y).strokeColor('#cbd5e1').stroke();
+  doc.moveTo(40, doc.y).lineTo(555, doc.y).strokeColor('#CBC7B4').stroke();
   doc.moveDown(0.75);
 
   doc.fontSize(9).font('Helvetica-Bold').text('Supplier:');
@@ -137,8 +137,8 @@ function generatePurchaseOrderPdf(po, settings, res) {
   doc.moveDown(1.2);
 
   const tableTop = doc.y;
-  doc.rect(40, tableTop, 515, 22).fill('#f1f5f9');
-  doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(8.5);
+  doc.rect(40, tableTop, 515, 22).fill('#203850');
+  doc.fillColor('#E4E1D0').font('Helvetica-Bold').fontSize(8.5);
   doc.text('#', 48, tableTop + 7, { width: 20 });
   doc.text('Product', 70, tableTop + 7, { width: 195 });
   doc.text('Ordered', 270, tableTop + 7, { width: 55, align: 'right' });
@@ -149,14 +149,14 @@ function generatePurchaseOrderPdf(po, settings, res) {
   let y = tableTop + 28;
   doc.font('Helvetica').fontSize(8.5);
   po.items.forEach((item, idx) => {
-    doc.fillColor('#0f172a').text(String(idx + 1), 48, y, { width: 20 });
+    doc.fillColor('#203850').text(String(idx + 1), 48, y, { width: 20 });
     doc.text(`${item.product?.name || ''} (${item.product?.sku || ''})`, 70, y, { width: 195 });
     doc.text(`${Number(item.orderedQty)}`, 270, y, { width: 55, align: 'right' });
     doc.text(formatInr(item.unitCost), 330, y, { width: 65, align: 'right' });
     doc.text(`${Number(item.taxRate)}%`, 400, y, { width: 55, align: 'right' });
     doc.text(formatInr(item.totalAmount), 460, y, { width: 88, align: 'right' });
     y += 20;
-    doc.moveTo(40, y - 4).lineTo(555, y - 4).strokeColor('#e2e8f0').stroke();
+    doc.moveTo(40, y - 4).lineTo(555, y - 4).strokeColor('#CBC7B4').stroke();
   });
 
   y += 12;

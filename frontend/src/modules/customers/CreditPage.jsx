@@ -287,7 +287,7 @@ export function CreditPage() {
         {receipt && (
           <div className="space-y-3 text-xs">
             <div className="border rounded-md p-4 space-y-2" style={{ borderColor: 'var(--color-border)' }}>
-              <img src="/SMS.png" alt="Sri Murugan Stores" className="h-10 w-10 mx-auto rounded-lg object-cover mb-2" />
+              <img src="/SMS.png" alt="Sri Murugan Stores" className="h-11 w-11 mx-auto rounded-lg object-contain bg-[#FFFAEC] p-0.5 border mb-2" style={{ borderColor: 'var(--color-border)' }} />
               <div className="font-display font-bold text-sm text-center">Sri Murugan Stores</div>
               <div className="flex justify-between"><span>Receipt #:</span><strong className="font-mono-num">{receipt.entry.receiptNumber}</strong></div>
               <div className="flex justify-between"><span>Customer:</span><strong>{receipt.customer.fullName}</strong></div>

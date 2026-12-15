@@ -65,17 +65,6 @@ const ROLE_DEFINITIONS = {
       'employees.view', 'expenses.manage',
     ],
   },
-  CASHIER: {
-    displayName: 'Cashier',
-    description: 'Operates POS billing, customer selection, credit payments, receipts, and returns.',
-    permissions: [
-      'dashboard.view',
-      'pos.access', 'sales.view', 'sales.return',
-      'products.view', 'inventory.view',
-      'customers.view', 'customers.write', 'loyalty.manage', 'credit.manage',
-      'orders.view',
-    ],
-  },
   INVENTORY_MANAGER: {
     displayName: 'Inventory Manager',
     description: 'Manages catalog, stock levels, adjustments, batch expiry dates, and goods receiving.',
@@ -85,6 +74,17 @@ const ROLE_DEFINITIONS = {
       'inventory.view', 'inventory.adjust', 'expiry.manage',
       'suppliers.view', 'purchases.view', 'purchases.write',
       'orders.view',
+    ],
+  },
+  BILLING_MANAGER: {
+    displayName: 'Billing Manager',
+    description: 'Manages GST retail billing, POS counter, online order invoicing, customer accounts, returns, and sales registers.',
+    permissions: [
+      'dashboard.view', 'reports.view',
+      'pos.access', 'pos.discount', 'sales.view', 'sales.cancel', 'sales.return',
+      'products.view', 'inventory.view',
+      'customers.view', 'customers.write', 'loyalty.manage', 'credit.manage',
+      'orders.view', 'orders.manage',
     ],
   },
 };

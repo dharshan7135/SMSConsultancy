@@ -278,13 +278,13 @@ export function AnalyticsPage({ embedded = false }) {
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={report.trends}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
                   <XAxis dataKey="date" tick={{ fontSize: 11 }} />
                   <YAxis tick={{ fontSize: 11 }} />
                   <Tooltip formatter={(v) => formatINR(v)} />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Line type="monotone" dataKey="revenue" name="Revenue" stroke="#1e4b9e" strokeWidth={2} />
-                  <Line type="monotone" dataKey="grossProfit" name="Gross Profit" stroke="#0f766e" strokeWidth={2} />
+                  <Line type="monotone" dataKey="revenue" name="Revenue" stroke="var(--color-ink)" strokeWidth={2.2} />
+                  <Line type="monotone" dataKey="grossProfit" name="Gross Profit" stroke="var(--color-tertiary)" strokeWidth={2.2} />
                 </LineChart>
               </ResponsiveContainer>
             </div>
@@ -295,13 +295,13 @@ export function AnalyticsPage({ embedded = false }) {
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={report.categorySales}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
                   <XAxis dataKey="category" tick={{ fontSize: 10 }} />
                   <YAxis tick={{ fontSize: 11 }} />
                   <Tooltip formatter={(v) => formatINR(v)} />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="revenue" name="Revenue" fill="#1e4b9e" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="grossProfit" name="Gross Profit" fill="#0f766e" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="revenue" name="Revenue" fill="var(--color-charcoal)" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="grossProfit" name="Gross Profit" fill="var(--color-accent)" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
