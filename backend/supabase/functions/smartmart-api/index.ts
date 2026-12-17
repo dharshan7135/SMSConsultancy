@@ -127,14 +127,16 @@ Deno.serve(async (req: Request) => {
       }
       const nowIso = new Date().toISOString();
       await supabase.from("users").update({ lastLoginAt: nowIso }).eq("id", user.id);
-      await supabase.from("audit_logs").insert({
+      await supabase.from("activity_logs").insert({
+        uid: `AUDIT:${nextId(db.auditLogs || [])}`,
         id: nextId(db.auditLogs || []),
+        logType: "AUDIT",
         userId: user.id,
         action: "LOGIN",
         module: "AUTH",
         summary: `${user.fullName} signed in (Supabase Cloud)`,
-        createdAt: nowIso,
         isDemo: false,
+        createdAt: nowIso,
       });
       user.lastLoginAt = nowIso;
       const token = await signJwt({ type: "staff", userId: user.id, roleId: user.roleId }, jwtSecret);
@@ -209,10 +211,17 @@ Deno.serve(async (req: Request) => {
         status: "ACTIVE",
         isDemo: false,
       };
-      const { error: uErr } = await supabase.from("users").insert(newUser);
+      const { error: uErr } = await supabase.from("users").insert({
+        ...newUser,
+        createdAt: new Date().toISOString(),
+        employeeId: eid,
+        employeeCode: newEmp.employeeCode,
+        designation: newEmp.designation,
+        department: newEmp.department,
+        salary: newEmp.salary,
+        empStatus: "ACTIVE",
+      });
       if (uErr) throw uErr;
-      const { error: eErr } = await supabase.from("employees").insert(newEmp);
-      if (eErr) throw eErr;
       return jsonResponse({ success: true, data: newEmp });
     }
 
@@ -328,10 +337,16 @@ Deno.serve(async (req: Request) => {
         lifetimePoints: 0,
         isDemo: false,
       };
-      const { error: cErr } = await supabase.from("customers").insert(cust);
+      const { error: cErr } = await supabase.from("customers").insert({
+        ...cust,
+        isActive: true,
+        createdAt: new Date().toISOString(),
+        addresses: [],
+        loyaltyAccount: la,
+        loyaltyTransactions: [],
+        ledger: [],
+      });
       if (cErr) throw cErr;
-      const { error: lErr } = await supabase.from("loyalty_accounts").insert(la);
-      if (lErr) throw lErr;
       const token = await signJwt({ type: "customer", customerId: cid }, jwtSecret);
       return jsonResponse({
         success: true,
@@ -375,10 +390,12 @@ Deno.serve(async (req: Request) => {
         isDefault: Boolean(body.isDefault ?? true),
         isDemo: false,
       };
+      let addresses = (db.addresses || []).filter((a: any) => a.customerId === cid);
       if (addr.isDefault) {
-        await supabase.from("customer_addresses").update({ isDefault: false }).eq("customerId", cid);
+        addresses = addresses.map((a: any) => ({ ...a, isDefault: false }));
       }
-      const { error: aErr } = await supabase.from("customer_addresses").insert(addr);
+      addresses = [...addresses, addr];
+      const { error: aErr } = await supabase.from("customers").update({ addresses }).eq("id", cid);
       if (aErr) throw aErr;
       return jsonResponse({ success: true, data: addr }, 201);
     }
@@ -429,7 +446,13 @@ Deno.serve(async (req: Request) => {
           isDefault: true,
           isDemo: false,
         };
-        const { error: addrErr } = await supabase.from("customer_addresses").insert(savedAddress);
+        const existingAddresses = (db.addresses || [])
+          .filter((a: any) => a.customerId === cust.id)
+          .map((a: any) => ({ ...a, isDefault: false }));
+        const { error: addrErr } = await supabase
+          .from("customers")
+          .update({ addresses: [...existingAddresses, { ...savedAddress, line2: savedAddress.line2 ?? null }] })
+          .eq("id", cust.id);
         if (addrErr) throw addrErr;
       }
 
@@ -601,8 +624,22 @@ Deno.serve(async (req: Request) => {
         if (bErr) throw bErr;
       }
       if (invTxnsToInsert.length) {
-        const { error: tErr } = await supabase.from("inventory_transactions").insert(invTxnsToInsert);
-        if (tErr) throw tErr;
+        const byProduct = new Map<number, any[]>();
+        for (const txn of invTxnsToInsert) {
+          if (!byProduct.has(txn.productId)) byProduct.set(txn.productId, []);
+          byProduct.get(txn.productId)!.push(txn);
+        }
+        for (const [productId, txns] of byProduct.entries()) {
+          const { data: prodRow, error: pErr } = await supabase
+            .from("products")
+            .select("inventoryTransactions")
+            .eq("id", productId)
+            .single();
+          if (pErr) throw pErr;
+          const merged = [...(prodRow.inventoryTransactions || []), ...txns];
+          const { error: tErr } = await supabase.from("products").update({ inventoryTransactions: merged }).eq("id", productId);
+          if (tErr) throw tErr;
+        }
       }
 
       // Immediately create linked ONLINE Sale & increment invoice sequence
@@ -700,7 +737,25 @@ Deno.serve(async (req: Request) => {
         },
         ...lowStockNotifsToInsert,
       ];
-      await supabase.from("notifications").insert(notifRows);
+      const activityRows = notifRows.map((n: any) => ({
+        uid: `NOTIFICATION:${n.id}`,
+        id: n.id,
+        logType: "NOTIFICATION",
+        category: n.category,
+        severity: n.severity,
+        title: n.title,
+        message: n.message,
+        entityType: n.entityType,
+        entityId: n.entityId,
+        isRead: n.isRead,
+        isCompleted: n.isCompleted,
+        subtasks: n.subtasks,
+        metadata: n.metadata,
+        isDemo: n.isDemo,
+        createdAt: n.createdAt,
+      }));
+      const { error: nErr } = await supabase.from("activity_logs").insert(activityRows);
+      if (nErr) throw nErr;
 
       const prodsMap = new Map((db.products || []).map((p: any) => [p.id, p]));
       const addrMap = new Map((db.addresses || []).map((a: any) => [a.id, a]));

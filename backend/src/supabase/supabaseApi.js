@@ -1,0 +1,846 @@
+const express = require('express');
+const cors = require('cors');
+const { createClient } = require('@supabase/supabase-js');
+const env = require('../config/env');
+const { hashPassword, verifyPassword, signJwt, verifyJwt } = require('./authCrypto');
+const { loadDbFromSupabase, syncChangesToSupabase } = require('./supabaseDb');
+
+const knownDbKeys = [
+  'settings', 'permissions', 'roles', 'users', 'employees', 'categories', 'brands', 'units',
+  'suppliers', 'supplierProducts', 'products', 'batches', 'inventoryTransactions',
+  'customers', 'addresses', 'loyaltyAccounts', 'loyaltyTransactions', 'purchaseOrders',
+  'goodsReceipts', 'supplierPayments', 'sales', 'customerLedger', 'onlineOrders',
+  'expenses', 'notifications', 'auditLogs',
+];
+
+let supabaseClient = null;
+function getSupabase() {
+  if (!supabaseClient) {
+    supabaseClient = createClient(env.supabaseUrl, env.supabaseSecretKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+  }
+  return supabaseClient;
+}
+
+function sanitizeDbForStaff(db) {
+  const safeUsers = (db.users || []).map(({ passwordHash, password, ...u }) => u);
+  const safeCustomers = (db.customers || []).map(({ passwordHash, password, ...c }) => c);
+  return { ...db, users: safeUsers, customers: safeCustomers };
+}
+
+function buildStaffProfile(db, user) {
+  const role = (db.roles || []).find((r) => r.id === user.roleId) || db.roles?.[0] || {
+    name: 'STAFF',
+    displayName: 'Staff',
+    permissionCodes: [],
+  };
+  return {
+    id: user.id,
+    email: user.email,
+    fullName: user.fullName,
+    phone: user.phone,
+    role: role.name,
+    roleDisplayName: role.displayName,
+    permissions: [...(role.permissionCodes || [])],
+    lastLoginAt: user.lastLoginAt,
+  };
+}
+
+function sanitizeCustomer(cust) {
+  const { passwordHash, password, ...safe } = cust;
+  return safe;
+}
+
+function nextId(arr) {
+  return (arr || []).reduce((m, item) => Math.max(m, Number(item.id) || 0), 0) + 1;
+}
+
+const roundMoney = (val) => Math.round((Number(val || 0) + Number.EPSILON) * 100) / 100;
+const roundQty = (val) => Math.round((Number(val || 0) + Number.EPSILON) * 1000) / 1000;
+
+async function handle(req, res) {
+  const json = (payload, status = 200) => res.status(status).json(payload);
+
+  try {
+    const supabase = getSupabase();
+    if (!env.supabaseUrl || !env.supabaseSecretKey) {
+      return json({ success: false, message: 'Supabase environment not configured.' }, 500);
+    }
+
+    const path = req.path || '/';
+    const method = req.method.toUpperCase();
+    const body = req.body || {};
+
+    let rawToken = req.headers['x-smartmart-token'] || '';
+    if (!rawToken) {
+      const authHeader = req.headers.authorization || '';
+      if (authHeader.startsWith('Bearer ')) {
+        const candidate = authHeader.slice(7).trim();
+        if (
+          candidate &&
+          !candidate.startsWith('sb_publishable_') &&
+          !candidate.startsWith('sb_secret_') &&
+          candidate.split('.').length === 3
+        ) {
+          rawToken = candidate;
+        }
+      }
+    }
+
+    const authPayload = rawToken ? await verifyJwt(rawToken, env.authJwtSecret) : null;
+    const db = await loadDbFromSupabase(supabase);
+
+    if (method === 'POST' && path === '/auth/login') {
+      const identifier = String(body.email || '').trim().toLowerCase();
+      const password = String(body.password || '');
+      const empMatch = (db.employees || []).find(
+        (e) => String(e.employeeCode || '').toLowerCase() === identifier
+      );
+      const user = (db.users || []).find(
+        (u) => String(u.email).toLowerCase() === identifier || (empMatch && u.id === empMatch.userId)
+      );
+      const ok = user && (await verifyPassword(password, user.passwordHash || user.password));
+      if (!ok) {
+        return json({ success: false, message: 'Invalid email or password.' }, 401);
+      }
+      if (!user.isActive) {
+        return json({ success: false, message: 'Staff account is deactivated.' }, 403);
+      }
+      const nowIso = new Date().toISOString();
+      await supabase.from('users').update({ lastLoginAt: nowIso }).eq('id', user.id);
+      await supabase.from('activity_logs').insert({
+        uid: `AUDIT:${nextId(db.auditLogs || [])}`,
+        id: nextId(db.auditLogs || []),
+        logType: 'AUDIT',
+        userId: user.id,
+        action: 'LOGIN',
+        module: 'AUTH',
+        summary: `${user.fullName} signed in (Local Supabase Backend)`,
+        isDemo: false,
+        createdAt: nowIso,
+      });
+      user.lastLoginAt = nowIso;
+      const token = await signJwt({ type: 'staff', userId: user.id, roleId: user.roleId }, env.authJwtSecret);
+      return json({ success: true, data: { token, user: buildStaffProfile(db, user) } });
+    }
+
+    if (method === 'GET' && path === '/auth/me') {
+      if (!authPayload || authPayload.type !== 'staff') {
+        return json({ success: false, message: 'Authentication required.' }, 401);
+      }
+      const user = (db.users || []).find((u) => u.id === Number(authPayload.userId) && u.isActive);
+      if (!user) return json({ success: false, message: 'Session invalid.' }, 401);
+      return json({ success: true, data: buildStaffProfile(db, user) });
+    }
+
+    if (method === 'POST' && path === '/auth/change-password') {
+      if (!authPayload || authPayload.type !== 'staff') {
+        return json({ success: false, message: 'Authentication required.' }, 401);
+      }
+      const user = (db.users || []).find((u) => u.id === Number(authPayload.userId) && u.isActive);
+      if (!user) return json({ success: false, message: 'Session invalid.' }, 401);
+      const ok = await verifyPassword(String(body.currentPassword || ''), user.passwordHash || user.password);
+      if (!ok) return json({ success: false, message: 'Current password is incorrect.' }, 400);
+      if (String(body.newPassword || '').length < 6) {
+        return json({ success: false, message: 'New password must be at least 6 characters.' }, 400);
+      }
+      const newHash = await hashPassword(String(body.newPassword));
+      await supabase.from('users').update({ passwordHash: newHash }).eq('id', user.id);
+      return json({ success: true, message: 'Password updated successfully' });
+    }
+
+    if (method === 'POST' && path === '/employees') {
+      if (!authPayload || authPayload.type !== 'staff') {
+        return json({ success: false, message: 'Authentication required.' }, 401);
+      }
+      const actor = (db.users || []).find((u) => u.id === Number(authPayload.userId) && u.isActive);
+      const actorProfile = actor ? buildStaffProfile(db, actor) : null;
+      if (!actorProfile || (actorProfile.role !== 'SUPER_ADMIN' && !actorProfile.permissions.includes('employees.manage'))) {
+        return json({ success: false, message: 'Permission denied.' }, 403);
+      }
+      const email = String(body.email || '').trim().toLowerCase();
+      if (!body.fullName || !email) {
+        return json({ success: false, message: 'Full name and email are required.' }, 400);
+      }
+      if ((db.users || []).some((u) => String(u.email).toLowerCase() === email)) {
+        return json({ success: false, message: 'Email is already registered.' }, 409);
+      }
+      const uid = nextId(db.users || []);
+      const eid = nextId(db.employees || []);
+      const pwHash = await hashPassword(String(body.password || 'Password@123'));
+      const designation = body.designation || 'Staff';
+      const department = body.department || 'Operations';
+      const salary = body.salary ? Number(body.salary) : 0;
+      const { error: uErr } = await supabase.from('users').insert({
+        id: uid,
+        email,
+        passwordHash: pwHash,
+        fullName: String(body.fullName).trim(),
+        phone: body.phone || '',
+        roleId: Number(body.roleId),
+        isActive: true,
+        lastLoginAt: null,
+        isDemo: false,
+        createdAt: new Date().toISOString(),
+        employeeId: eid,
+        employeeCode: `EMP-${String(eid).padStart(3, '0')}`,
+        designation,
+        department,
+        salary,
+        empStatus: 'ACTIVE',
+      });
+      if (uErr) throw uErr;
+      return json({
+        success: true,
+        data: {
+          id: eid,
+          employeeCode: `EMP-${String(eid).padStart(3, '0')}`,
+          userId: uid,
+          designation,
+          department,
+          salary,
+          status: 'ACTIVE',
+          isDemo: false,
+        },
+      });
+    }
+
+    if (method === 'GET' && path === '/storefront/catalog') {
+      const activeCats = (db.categories || []).filter((c) => c.isActive !== false);
+      const unitsMap = new Map((db.units || []).map((u) => [u.id, u]));
+      const catsMap = new Map((db.categories || []).map((c) => [c.id, c]));
+      const brandsMap = new Map((db.brands || []).map((b) => [b.id, b]));
+      const now = new Date();
+
+      const prods = (db.products || [])
+        .filter((p) => p.isActive !== false)
+        .map((p) => {
+          const pBatches = (db.batches || []).filter(
+            (b) =>
+              b.productId === p.id &&
+              b.status === 'ACTIVE' &&
+              (!b.expiryDate || new Date(b.expiryDate) > now)
+          );
+          const avail = roundQty(
+            pBatches.reduce(
+              (s, b) => s + Math.max(0, Number(b.availableQty || 0) - Number(b.reservedQty || 0)),
+              0
+            )
+          );
+          return {
+            id: p.id,
+            name: p.name,
+            sku: p.sku,
+            categoryId: p.categoryId,
+            brandId: p.brandId || null,
+            category: catsMap.get(p.categoryId) || null,
+            brand: p.brandId ? brandsMap.get(p.brandId) || null : null,
+            unit: unitsMap.get(p.unitId) || null,
+            sellingPrice: Number(p.sellingPrice),
+            mrp: Number(p.mrp),
+            taxRate: Number(p.taxRate || 0),
+            imageUrl: p.imageUrl || null,
+            availableStock: avail,
+            inStock: avail > 0,
+          };
+        });
+
+      const s = db.settings || {};
+      return json({
+        success: true,
+        data: {
+          categories: activeCats,
+          products: prods,
+          store: {
+            storeName: s.storeName,
+            tagline: s.tagline,
+            phone: s.phone,
+            address: s.address,
+            operatingHours: s.operatingHours,
+            deliveryFee: Number(s.deliveryFee ?? 30),
+            freeDeliveryThreshold: Number(s.freeDeliveryThreshold ?? 500),
+          },
+        },
+      });
+    }
+
+    if (method === 'POST' && path === '/storefront/login') {
+      const key = String(body.phoneOrEmail || '').trim().toLowerCase();
+      const pass = String(body.password || '');
+      const cust = (db.customers || []).find(
+        (c) =>
+          c.phone === key ||
+          String(c.email || '').toLowerCase() === key ||
+          String(c.customerCode || '').toLowerCase() === key
+      );
+      const ok = cust && (cust.passwordHash || cust.password) && (await verifyPassword(pass, cust.passwordHash || cust.password));
+      if (!ok) {
+        return json({ success: false, message: 'Invalid phone/email or password.' }, 401);
+      }
+      const token = await signJwt({ type: 'customer', customerId: cust.id }, env.authJwtSecret);
+      const addresses = (db.addresses || []).filter((a) => a.customerId === cust.id);
+      const loyaltyAccount = (db.loyaltyAccounts || []).find((l) => l.customerId === cust.id) || null;
+      return json({
+        success: true,
+        data: { token, customer: { ...sanitizeCustomer(cust), addresses, loyaltyAccount } },
+      });
+    }
+
+    if (method === 'POST' && path === '/storefront/register') {
+      const phone = String(body.phone || '').trim();
+      if (!body.fullName || !phone || !body.password) {
+        return json({ success: false, message: 'Full name, phone, and password are required.' }, 400);
+      }
+      if ((db.customers || []).some((c) => c.phone === phone)) {
+        return json({ success: false, message: 'Phone number already registered.' }, 409);
+      }
+      const cid = nextId(db.customers || []);
+      const pwHash = await hashPassword(String(body.password));
+      const la = {
+        id: nextId(db.loyaltyAccounts || []),
+        customerId: cid,
+        membershipNo: `MEM-${String(cid + 10000).padStart(5, '0')}`,
+        tier: 'BRONZE',
+        pointsBalance: 0,
+        lifetimePoints: 0,
+        isDemo: false,
+      };
+      const { error: cErr } = await supabase.from('customers').insert({
+        id: cid,
+        customerCode: `CUST-${String(cid + 1000).padStart(4, '0')}`,
+        fullName: String(body.fullName).trim(),
+        phone,
+        email: body.email || null,
+        passwordHash: pwHash,
+        creditLimit: 5000,
+        isActive: true,
+        isDemo: false,
+        createdAt: new Date().toISOString(),
+        addresses: [],
+        loyaltyAccount: la,
+        loyaltyTransactions: [],
+        ledger: [],
+      });
+      if (cErr) throw cErr;
+      const token = await signJwt({ type: 'customer', customerId: cid }, env.authJwtSecret);
+      return json({
+        success: true,
+        data: {
+          token,
+          customer: {
+            id: cid,
+            customerCode: `CUST-${String(cid + 1000).padStart(4, '0')}`,
+            fullName: String(body.fullName).trim(),
+            phone,
+            email: body.email || null,
+            creditLimit: 5000,
+            isActive: true,
+            isDemo: false,
+            addresses: [],
+            loyaltyAccount: la,
+          },
+        },
+      });
+    }
+
+    if (method === 'GET' && path === '/storefront/me') {
+      if (!authPayload || authPayload.type !== 'customer') {
+        return json({ success: false, message: 'Customer authentication required.' }, 401);
+      }
+      const cid = Number(authPayload.customerId);
+      const cust = (db.customers || []).find((c) => c.id === cid);
+      if (!cust) return json({ success: false, message: 'Customer not found.' }, 404);
+      const addresses = (db.addresses || []).filter((a) => a.customerId === cid);
+      const loyaltyAccount = (db.loyaltyAccounts || []).find((l) => l.customerId === cid) || null;
+      return json({
+        success: true,
+        data: { ...sanitizeCustomer(cust), addresses, loyaltyAccount },
+      });
+    }
+
+    if (method === 'POST' && path === '/storefront/addresses') {
+      if (!authPayload || authPayload.type !== 'customer') {
+        return json({ success: false, message: 'Customer authentication required.' }, 401);
+      }
+      const cid = Number(authPayload.customerId);
+      if (!body.line1 || !body.pincode) {
+        return json({ success: false, message: 'Address line and pincode are required.' }, 400);
+      }
+      const addr = {
+        id: nextId(db.addresses || []),
+        customerId: cid,
+        label: body.label || 'Home',
+        line1: String(body.line1).trim(),
+        line2: body.line2 || null,
+        city: body.city || 'Coimbatore',
+        state: body.state || 'Tamil Nadu',
+        pincode: String(body.pincode).trim(),
+        isDefault: Boolean(body.isDefault ?? true),
+        isDemo: false,
+      };
+      let addresses = (db.addresses || []).filter((a) => a.customerId === cid);
+      if (addr.isDefault) {
+        addresses = addresses.map((a) => ({ ...a, isDefault: false }));
+      }
+      addresses = [...addresses, addr];
+      const { error: aErr } = await supabase.from('customers').update({ addresses }).eq('id', cid);
+      if (aErr) throw aErr;
+      return json({ success: true, data: addr }, 201);
+    }
+
+    if (method === 'GET' && path === '/storefront/orders') {
+      if (!authPayload || authPayload.type !== 'customer') {
+        return json({ success: false, message: 'Customer authentication required.' }, 401);
+      }
+      const cid = Number(authPayload.customerId);
+      const prodsMap = new Map((db.products || []).map((p) => [p.id, p]));
+      const addrMap = new Map((db.addresses || []).map((a) => [a.id, a]));
+      const orders = (db.onlineOrders || [])
+        .filter((o) => o.customerId === cid)
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        .map((o) => ({
+          ...o,
+          address: o.addressId ? addrMap.get(o.addressId) || null : null,
+          items: (o.items || []).map((it) => ({
+            ...it,
+            product: prodsMap.get(it.productId) || null,
+          })),
+        }));
+      return json({ success: true, data: orders });
+    }
+
+    if (method === 'POST' && path === '/storefront/orders') {
+      if (!authPayload || authPayload.type !== 'customer') {
+        return json({ success: false, message: 'Customer authentication required.' }, 401);
+      }
+      const cid = Number(authPayload.customerId);
+      const cust = (db.customers || []).find((c) => c.id === cid);
+      if (!cust) return json({ success: false, message: 'Customer not found.' }, 404);
+      const itemsIn = Array.isArray(body.items) ? body.items : [];
+      if (!itemsIn.length) return json({ success: false, message: 'Cart is empty.' }, 400);
+
+      const now = new Date();
+      const nowIso = now.toISOString();
+
+      let subtotal = 0;
+      let taxAmount = 0;
+      let itemIdSeq = nextId((db.onlineOrders || []).flatMap((o) => o.items || []));
+      const requestedByProduct = new Map();
+      const validLines = [];
+      for (const it of itemsIn) {
+        const prod = (db.products || []).find((p) => p.id === Number(it.productId) && p.isActive !== false);
+        if (!prod) return json({ success: false, message: 'Product unavailable.' }, 404);
+        const qty = roundQty(it.quantity);
+        if (qty <= 0) continue;
+        const nextReq = roundQty((requestedByProduct.get(prod.id) || 0) + qty);
+        requestedByProduct.set(prod.id, nextReq);
+        const avail = roundQty(
+          (db.batches || [])
+            .filter(
+              (b) =>
+                b.productId === prod.id &&
+                b.status === 'ACTIVE' &&
+                (!b.expiryDate || new Date(b.expiryDate) > now)
+            )
+            .reduce((s, b) => s + Math.max(0, Number(b.availableQty || 0) - Number(b.reservedQty || 0)), 0)
+        );
+        if (avail + 1e-6 < nextReq) {
+          return json({ success: false, message: `Insufficient stock for ${prod.name}. Available: ${avail}.` }, 400);
+        }
+        validLines.push({ prod, qty });
+      }
+      if (!validLines.length) return json({ success: false, message: 'Cart contains no valid items.' }, 400);
+
+      let addressId = body.addressId ? Number(body.addressId) : null;
+      let savedAddress = null;
+      if (!addressId && body.newAddress?.line1) {
+        addressId = nextId(db.addresses || []);
+        savedAddress = {
+          id: addressId,
+          customerId: cust.id,
+          label: body.newAddress.label || 'Home',
+          line1: String(body.newAddress.line1).trim(),
+          line2: body.newAddress.line2 || null,
+          city: body.newAddress.city || 'Coimbatore',
+          state: body.newAddress.state || 'Tamil Nadu',
+          pincode: body.newAddress.pincode || '641002',
+          isDefault: true,
+          isDemo: false,
+        };
+        const existingAddresses = (db.addresses || []).filter((a) => a.customerId === cust.id).map((a) => ({ ...a, isDefault: false }));
+        const { error: addrErr } = await supabase
+          .from('customers')
+          .update({ addresses: [...existingAddresses, savedAddress] })
+          .eq('id', cust.id);
+        if (addrErr) throw addrErr;
+      }
+
+      const orderId = nextId(db.onlineOrders || []);
+      const orderNumber = `ORD-${now.getFullYear()}-${String(1000 + orderId)}`;
+      const fulfillmentType = body.fulfillmentType || 'DELIVERY';
+      const paymentMethod = body.paymentMethod || (fulfillmentType === 'PICKUP' ? 'PAY_AT_STORE' : 'COD');
+
+      let txnIdSeq = nextId(db.inventoryTransactions || []);
+      let notifIdSeq = nextId(db.notifications || []);
+      const orderItems = [];
+      const itemCosts = [];
+      const invTxnsToInsert = [];
+      const lowStockNotifsToInsert = [];
+      const updatedBatchesMap = new Map();
+      const unitsMap = new Map((db.units || []).map((u) => [u.id, u]));
+      const supProdMap = new Map();
+      (db.supplierProducts || []).forEach((sp) => {
+        if (!supProdMap.has(sp.productId) || sp.isPreferred) {
+          supProdMap.set(sp.productId, sp.supplierId);
+        }
+      });
+
+      for (const { prod, qty } of validLines) {
+        const net = roundMoney(qty * Number(prod.sellingPrice));
+        const tax = roundMoney((net * Number(prod.taxRate || 0)) / 100);
+        subtotal = roundMoney(subtotal + net);
+        taxAmount = roundMoney(taxAmount + tax);
+
+        let remaining = qty;
+        let totalCost = 0;
+        const candidates = (db.batches || [])
+          .filter(
+            (b) =>
+              b.productId === prod.id &&
+              b.status === 'ACTIVE' &&
+              Number(b.availableQty || 0) > 0 &&
+              (!b.expiryDate || new Date(b.expiryDate) > now)
+          )
+          .sort((a, b) => {
+            if (!a.expiryDate && !b.expiryDate) return a.id - b.id;
+            if (!a.expiryDate) return 1;
+            if (!b.expiryDate) return -1;
+            return new Date(a.expiryDate).getTime() - new Date(b.expiryDate).getTime();
+          });
+
+        for (const batch of candidates) {
+          if (remaining <= 0) break;
+          const availInBatch = Math.max(0, Number(batch.availableQty || 0) - Number(batch.reservedQty || 0));
+          if (availInBatch <= 0) continue;
+          const take = Math.min(remaining, availInBatch);
+          batch.availableQty = roundQty(Number(batch.availableQty || 0) - take);
+          if (batch.availableQty <= 0) batch.status = 'DEPLETED';
+          remaining = roundQty(remaining - take);
+          totalCost += take * Number(batch.costPrice || prod.purchasePrice || 0);
+          updatedBatchesMap.set(batch.id, batch);
+
+          invTxnsToInsert.push({
+            id: txnIdSeq++,
+            productId: prod.id,
+            batchId: batch.id,
+            type: 'SALE_OUT',
+            quantityChange: -take,
+            balanceAfter: batch.availableQty,
+            unitCost: Number(batch.costPrice || 0),
+            location: batch.location || 'MAIN_STORE',
+            referenceType: 'ONLINE_ORDER',
+            referenceId: orderId,
+            reason: `Website order ${orderNumber} by ${cust.fullName}`,
+            createdById: null,
+            createdAt: nowIso,
+            isDemo: false,
+          });
+        }
+
+        const avgCost = qty > 0 ? roundMoney(totalCost / qty) : Number(prod.purchasePrice || 0);
+        itemCosts.push(avgCost || Number(prod.purchasePrice || 0));
+
+        const postAvail = roundQty(
+          (db.batches || [])
+            .filter(
+              (b) =>
+                b.productId === prod.id &&
+                b.status === 'ACTIVE' &&
+                (!b.expiryDate || new Date(b.expiryDate) > now)
+            )
+            .reduce((sum, b) => sum + Number(b.availableQty || 0), 0)
+        );
+        const minLevel = Number(prod.minStockLevel ?? 10);
+        if (postAvail <= minLevel) {
+          const unitShort = unitsMap.get(prod.unitId)?.shortCode || '';
+          lowStockNotifsToInsert.push({
+            id: notifIdSeq++,
+            category: 'LOW_STOCK',
+            severity: postAvail <= 0 ? 'CRITICAL' : 'WARNING',
+            title: postAvail <= 0 ? `Out of stock: ${prod.name}` : `Low stock: ${prod.name}`,
+            message: `${prod.name} (${prod.sku}) has ${postAvail} ${unitShort} left (min: ${minLevel}).`,
+            entityType: 'PRODUCT',
+            entityId: prod.id,
+            isRead: false,
+            isCompleted: false,
+            metadata: { productId: prod.id, productName: prod.name, supplierId: supProdMap.get(prod.id) || null },
+            subtasks: [
+              { id: 'st-1', text: 'Review current shelf stock', done: false },
+              { id: 'st-2', text: 'Create supplier Purchase Order', done: false },
+            ],
+            createdAt: nowIso,
+            isDemo: false,
+          });
+        }
+
+        orderItems.push({
+          id: itemIdSeq++,
+          productId: prod.id,
+          quantity: qty,
+          unitPrice: Number(prod.sellingPrice),
+          taxRate: Number(prod.taxRate || 0),
+          taxAmount: tax,
+          totalAmount: roundMoney(net + tax),
+        });
+      }
+
+      const s = db.settings || {};
+      const fee =
+        fulfillmentType === 'DELIVERY' && subtotal < Number(s.freeDeliveryThreshold ?? 500)
+          ? Number(s.deliveryFee ?? 30)
+          : 0;
+      const totalAmount = roundMoney(subtotal + taxAmount + fee);
+
+      for (const batch of updatedBatchesMap.values()) {
+        const { error: bErr } = await supabase
+          .from('product_batches')
+          .update({ availableQty: batch.availableQty, status: batch.status })
+          .eq('id', batch.id);
+        if (bErr) throw bErr;
+      }
+
+      if (invTxnsToInsert.length) {
+        const byProduct = new Map();
+        for (const txn of invTxnsToInsert) {
+          if (!byProduct.has(txn.productId)) byProduct.set(txn.productId, []);
+          byProduct.get(txn.productId).push(txn);
+        }
+        for (const [productId, txns] of byProduct.entries()) {
+          const { data: prodRow, error: pErr } = await supabase
+            .from('products')
+            .select('inventoryTransactions')
+            .eq('id', productId)
+            .single();
+          if (pErr) throw pErr;
+          const merged = [...(prodRow.inventoryTransactions || []), ...txns];
+          const { error: tErr } = await supabase.from('products').update({ inventoryTransactions: merged }).eq('id', productId);
+          if (tErr) throw tErr;
+        }
+      }
+
+      const saleId = nextId(db.sales || []);
+      const nextInv = Number(s.nextInvoiceNumber || 1001);
+      const invPrefix = s.invoicePrefix || 'SMS';
+      const invNum = `${invPrefix}-${now.getFullYear()}-${String(nextInv).padStart(5, '0')}`;
+      if (s.id) {
+        await supabase.from('store_settings').update({ nextInvoiceNumber: nextInv + 1 }).eq('id', s.id);
+      }
+      const fallbackStaffId = (db.users || [])[0]?.id || 1;
+      const sale = {
+        id: saleId,
+        invoiceNumber: invNum,
+        customerId: cust.id,
+        cashierId: fallbackStaffId,
+        channel: 'ONLINE',
+        status: 'COMPLETED',
+        subtotal,
+        discountAmount: 0,
+        loyaltyDiscount: 0,
+        taxAmount,
+        totalAmount,
+        paidAmount: 0,
+        creditAmount: 0,
+        notes: `Website order ${orderNumber} (${fulfillmentType})`,
+        items: orderItems.map((oi, idx) => ({
+          id: saleId * 100 + idx + 1,
+          productId: oi.productId,
+          quantity: oi.quantity,
+          unitPrice: oi.unitPrice,
+          costPrice: itemCosts[idx] || 0,
+          discountAmount: 0,
+          taxRate: oi.taxRate,
+          taxAmount: oi.taxAmount,
+          totalAmount: oi.totalAmount,
+        })),
+        payments: [
+          {
+            id: saleId * 10 + 1,
+            method: paymentMethod,
+            amount: totalAmount,
+            status: 'PENDING',
+            paidAt: nowIso,
+          },
+        ],
+        returns: [],
+        createdAt: nowIso,
+        isDemo: false,
+      };
+      const { error: sErr } = await supabase.from('sales').insert(sale);
+      if (sErr) throw sErr;
+
+      const order = {
+        id: orderId,
+        orderNumber,
+        customerId: cust.id,
+        addressId,
+        fulfillmentType,
+        paymentMethod,
+        paymentStatus: 'PENDING',
+        status: 'PENDING',
+        subtotal,
+        taxAmount,
+        deliveryFee: fee,
+        totalAmount,
+        notes: body.notes || null,
+        saleId,
+        items: orderItems,
+        createdAt: nowIso,
+        isDemo: false,
+      };
+      const { error: oErr } = await supabase.from('online_orders').insert(order);
+      if (oErr) throw oErr;
+
+      const itemSummary = validLines.slice(0, 3).map((x) => `${x.prod.name} x${x.qty}`).join(', ');
+      const notifRows = [
+        {
+          id: notifIdSeq++,
+          category: 'ONLINE_ORDER',
+          severity: 'INFO',
+          title: `New Website Order: ${order.orderNumber} (${invNum})`,
+          message: `${cust.fullName} ordered ${itemSummary}${validLines.length > 3 ? ` +${validLines.length - 3} more` : ''} (INR ${totalAmount.toFixed(2)}). Stock deducted & daily sales updated.`,
+          entityType: 'ONLINE_ORDER',
+          entityId: order.id,
+          isRead: false,
+          isCompleted: false,
+          metadata: { orderId: order.id, orderNumber: order.orderNumber, saleId, invoiceNumber: invNum, customerId: cust.id, customerName: cust.fullName, totalAmount },
+          subtasks: [
+            { id: 'st-1', text: 'Confirm ordered items & pack for dispatch', done: false },
+            { id: 'st-2', text: 'Complete delivery & collect payment', done: false },
+          ],
+          createdAt: nowIso,
+          isDemo: false,
+        },
+        ...lowStockNotifsToInsert,
+      ].map((n) => ({
+        uid: `NOTIFICATION:${n.id}`,
+        id: n.id,
+        logType: 'NOTIFICATION',
+        category: n.category,
+        severity: n.severity,
+        title: n.title,
+        message: n.message,
+        entityType: n.entityType,
+        entityId: n.entityId,
+        isRead: n.isRead,
+        isCompleted: n.isCompleted,
+        subtasks: n.subtasks,
+        metadata: n.metadata,
+        isDemo: n.isDemo,
+        createdAt: n.createdAt,
+      }));
+      const { error: nErr } = await supabase.from('activity_logs').insert(notifRows);
+      if (nErr) throw nErr;
+
+      const prodsMap = new Map((db.products || []).map((p) => [p.id, p]));
+      const addrMap = new Map((db.addresses || []).map((a) => [a.id, a]));
+      return json({
+        success: true,
+        data: {
+          ...order,
+          address: savedAddress || (order.addressId ? addrMap.get(order.addressId) || null : null),
+          savedAddress,
+          items: order.items.map((it) => ({ ...it, product: prodsMap.get(it.productId) || null })),
+        },
+      });
+    }
+
+    if (method === 'GET' && path === '/snapshot') {
+      if (!authPayload || authPayload.type !== 'staff') {
+        return json({ success: false, message: 'Authentication required.' }, 401);
+      }
+      const user = (db.users || []).find((u) => u.id === Number(authPayload.userId) && u.isActive);
+      if (!user) return json({ success: false, message: 'Session invalid.' }, 401);
+      return json({ success: true, data: sanitizeDbForStaff(db) });
+    }
+
+    if (method === 'POST' && path === '/sync') {
+      if (!authPayload || authPayload.type !== 'staff') {
+        return json({ success: false, message: 'Authentication required.' }, 401);
+      }
+      const actor = (db.users || []).find((u) => u.id === Number(authPayload.userId) && u.isActive);
+      if (!actor) return json({ success: false, message: 'Session invalid.' }, 401);
+      const profile = buildStaffProfile(db, actor);
+
+      const incoming = body?.data || {};
+      const forceReplaceAll = Boolean(body?.forceReplaceAll);
+      if (forceReplaceAll && profile.role !== 'SUPER_ADMIN' && !profile.permissions.includes('settings.manage')) {
+        return json({ success: false, message: 'Permission denied for full restore.' }, 403);
+      }
+
+      const userPwMap = new Map((db.users || []).map((u) => [Number(u.id), u.passwordHash]));
+      const custPwMap = new Map((db.customers || []).map((c) => [Number(c.id), c.passwordHash]));
+
+      const mergedDb = { ...db };
+      for (const key of knownDbKeys) {
+        if (incoming[key] !== undefined) {
+          mergedDb[key] = incoming[key];
+        }
+      }
+
+      mergedDb.users = await Promise.all(
+        (mergedDb.users || []).map(async (u) => ({
+          ...u,
+          passwordHash: u.password
+            ? await hashPassword(String(u.password))
+            : u.passwordHash || userPwMap.get(Number(u.id)) || '',
+        }))
+      );
+      mergedDb.customers = await Promise.all(
+        (mergedDb.customers || []).map(async (c) => ({
+          ...c,
+          passwordHash: c.password
+            ? await hashPassword(String(c.password))
+            : c.passwordHash || custPwMap.get(Number(c.id)) || '',
+        }))
+      );
+
+      await syncChangesToSupabase(supabase, db, mergedDb, forceReplaceAll);
+      const refreshed = await loadDbFromSupabase(supabase);
+      return json({ success: true, data: sanitizeDbForStaff(refreshed) });
+    }
+
+    return json({ success: false, message: `Route not found: ${method} ${path}` }, 404);
+  } catch (err) {
+    console.error('smartmart-api (local) error:', err);
+    return json({ success: false, message: err?.message || 'Internal server error' }, 500);
+  }
+}
+
+const app = express();
+app.use(cors({ origin: '*', methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] }));
+app.use(express.json({ limit: '25mb' }));
+
+const router = express.Router();
+router.get('/health', (req, res) => {
+  res.json({
+    success: true,
+    backend: 'local-supabase',
+    project: env.supabaseUrl,
+    timestamp: new Date().toISOString(),
+  });
+});
+router.all('*', handle);
+
+app.get('/', (req, res) => {
+  res.json({
+    success: true,
+    backend: 'local-supabase',
+    project: env.supabaseUrl,
+    timestamp: new Date().toISOString(),
+  });
+});
+app.use('/', router);
+app.use('/api', router);
+
+module.exports = app;

@@ -1,142 +1,352 @@
 import type { SupabaseClient } from "jsr:@supabase/supabase-js@2";
 
 export const TABLE_ORDER: Array<{ dbKey: string; table: string; cols: string[] }> = [
-  {
-    dbKey: 'settings',
-    table: 'store_settings',
-    cols: [
-      'id', 'storeName', 'tagline', 'address', 'phone', 'email', 'gstin',
-      'invoicePrefix', 'nextInvoiceNumber', 'operatingHours',
-      'loyaltyPointsPer100', 'loyaltyPointValueInr', 'loyaltyMinRedeemPoints',
-      'lowStockDefault', 'expiryAlertDays', 'deliveryFee', 'freeDeliveryThreshold', 'updatedAt',
-    ],
-  },
-  { dbKey: 'permissions', table: 'permissions', cols: ['id', 'code', 'module', 'description'] },
-  { dbKey: 'roles', table: 'roles', cols: ['id', 'name', 'displayName', 'description', 'isSystem', 'permissionCodes'] },
-  {
-    dbKey: 'users',
-    table: 'users',
-    cols: ['id', 'email', 'passwordHash', 'fullName', 'phone', 'roleId', 'isActive', 'lastLoginAt', 'isDemo', 'createdAt'],
-  },
-  {
-    dbKey: 'employees',
-    table: 'employees',
-    cols: ['id', 'employeeCode', 'userId', 'designation', 'department', 'salary', 'status', 'isDemo'],
-  },
-  { dbKey: 'categories', table: 'categories', cols: ['id', 'name', 'slug', 'description', 'isActive', 'isDemo'] },
-  { dbKey: 'brands', table: 'brands', cols: ['id', 'name', 'description', 'isActive', 'isDemo'] },
-  { dbKey: 'units', table: 'units', cols: ['id', 'name', 'shortCode', 'allowDecimal', 'isDemo'] },
-  {
-    dbKey: 'suppliers',
-    table: 'suppliers',
-    cols: ['id', 'supplierCode', 'businessName', 'contactPerson', 'phone', 'email', 'address', 'city', 'state', 'gstin', 'paymentTermsDays', 'isActive', 'isDemo'],
-  },
-  {
-    dbKey: 'products',
-    table: 'products',
-    cols: ['id', 'name', 'sku', 'barcode', 'categoryId', 'brandId', 'unitId', 'description', 'purchasePrice', 'sellingPrice', 'mrp', 'taxRate', 'hsnCode', 'minStockLevel', 'imageUrl', 'trackExpiry', 'isActive', 'isDemo', 'createdAt'],
-  },
-  { dbKey: 'supplierProducts', table: 'supplier_products', cols: ['id', 'supplierId', 'productId', 'supplyPrice', 'isPreferred'] },
-  {
-    dbKey: 'purchaseOrders',
-    table: 'purchase_orders',
-    cols: ['id', 'poNumber', 'supplierId', 'status', 'trackingStatus', 'orderDate', 'expectedDate', 'verifiedAt', 'verifiedById', 'notes', 'subtotal', 'taxAmount', 'totalAmount', 'createdById', 'approvedById', 'approvedAt', 'items', 'isDemo'],
-  },
-  {
-    dbKey: 'goodsReceipts',
-    table: 'goods_receipts',
-    cols: ['id', 'receiptNumber', 'purchaseOrderId', 'supplierId', 'supplierInvoiceNo', 'receivedDate', 'subtotal', 'taxAmount', 'totalAmount', 'notes', 'receivedById', 'isDemo'],
-  },
-  {
-    dbKey: 'supplierPayments',
-    table: 'supplier_payments',
-    cols: ['id', 'paymentNumber', 'supplierId', 'goodsReceiptId', 'amount', 'method', 'reference', 'notes', 'paidAt', 'createdById', 'isDemo'],
-  },
-  {
-    dbKey: 'batches',
-    table: 'product_batches',
-    cols: ['id', 'batchNumber', 'productId', 'supplierId', 'goodsReceiptId', 'mfgDate', 'expiryDate', 'quantityReceived', 'availableQty', 'reservedQty', 'costPrice', 'location', 'status', 'isDemo'],
-  },
-  {
-    dbKey: 'inventoryTransactions',
-    table: 'inventory_transactions',
-    cols: ['id', 'productId', 'batchId', 'type', 'quantityChange', 'balanceAfter', 'unitCost', 'location', 'referenceType', 'referenceId', 'reason', 'createdById', 'createdAt', 'isDemo'],
-  },
-  {
-    dbKey: 'customers',
-    table: 'customers',
-    cols: ['id', 'customerCode', 'fullName', 'phone', 'email', 'passwordHash', 'creditLimit', 'isActive', 'isDemo', 'createdAt'],
-  },
-  {
-    dbKey: 'addresses',
-    table: 'customer_addresses',
-    cols: ['id', 'customerId', 'label', 'line1', 'line2', 'city', 'state', 'pincode', 'isDefault', 'isDemo'],
-  },
-  {
-    dbKey: 'loyaltyAccounts',
-    table: 'loyalty_accounts',
-    cols: ['id', 'customerId', 'membershipNo', 'tier', 'pointsBalance', 'lifetimePoints', 'isDemo'],
-  },
-  {
-    dbKey: 'sales',
-    table: 'sales',
-    cols: ['id', 'invoiceNumber', 'idempotencyKey', 'customerId', 'cashierId', 'channel', 'status', 'subtotal', 'discountAmount', 'loyaltyDiscount', 'taxAmount', 'totalAmount', 'paidAmount', 'creditAmount', 'notes', 'cancelledAt', 'cancelReason', 'items', 'payments', 'returns', 'isDemo', 'createdAt'],
-  },
-  {
-    dbKey: 'loyaltyTransactions',
-    table: 'loyalty_transactions',
-    cols: ['id', 'loyaltyAccountId', 'saleId', 'type', 'points', 'rupeeValue', 'description', 'createdAt', 'isDemo'],
-  },
-  {
-    dbKey: 'customerLedger',
-    table: 'customer_ledger',
-    cols: ['id', 'customerId', 'entryType', 'debit', 'credit', 'balanceAfter', 'dueDate', 'paymentMethod', 'receiptNumber', 'referenceType', 'referenceId', 'notes', 'createdById', 'createdAt', 'isDemo'],
-  },
-  {
-    dbKey: 'onlineOrders',
-    table: 'online_orders',
-    cols: ['id', 'orderNumber', 'customerId', 'addressId', 'fulfillmentType', 'paymentMethod', 'paymentStatus', 'status', 'subtotal', 'taxAmount', 'deliveryFee', 'totalAmount', 'deliveryPersonName', 'deliveryPersonPhone', 'notes', 'cancellationReason', 'saleId', 'items', 'isDemo', 'createdAt'],
-  },
-  {
-    dbKey: 'expenses',
-    table: 'expenses',
-    cols: ['id', 'category', 'description', 'amount', 'expenseDate', 'paymentMode', 'reference', 'createdById', 'isDemo'],
-  },
-  {
-    dbKey: 'notifications',
-    table: 'notifications',
-    cols: ['id', 'category', 'severity', 'title', 'message', 'entityType', 'entityId', 'isRead', 'isCompleted', 'subtasks', 'metadata', 'isDemo', 'createdAt'],
-  },
-  {
-    dbKey: 'auditLogs',
-    table: 'audit_logs',
-    cols: ['id', 'userId', 'action', 'module', 'summary', 'metadata', 'isDemo', 'createdAt'],
-  },
+  { dbKey: 'settings', table: 'store_settings', cols: [] },
+  { dbKey: 'permissions', table: 'store_settings', cols: [] },
+  { dbKey: 'roles', table: 'store_settings', cols: [] },
+  { dbKey: 'users', table: 'users', cols: [] },
+  { dbKey: 'employees', table: 'users', cols: [] },
+  { dbKey: 'categories', table: 'store_settings', cols: [] },
+  { dbKey: 'brands', table: 'store_settings', cols: [] },
+  { dbKey: 'units', table: 'store_settings', cols: [] },
+  { dbKey: 'suppliers', table: 'suppliers', cols: [] },
+  { dbKey: 'supplierProducts', table: 'suppliers', cols: [] },
+  { dbKey: 'products', table: 'products', cols: [] },
+  { dbKey: 'purchaseOrders', table: 'purchase_orders', cols: [] },
+  { dbKey: 'goodsReceipts', table: 'purchase_orders', cols: [] },
+  { dbKey: 'supplierPayments', table: 'suppliers', cols: [] },
+  { dbKey: 'batches', table: 'product_batches', cols: [] },
+  { dbKey: 'inventoryTransactions', table: 'products', cols: [] },
+  { dbKey: 'customers', table: 'customers', cols: [] },
+  { dbKey: 'addresses', table: 'customers', cols: [] },
+  { dbKey: 'loyaltyAccounts', table: 'customers', cols: [] },
+  { dbKey: 'sales', table: 'sales', cols: [] },
+  { dbKey: 'loyaltyTransactions', table: 'customers', cols: [] },
+  { dbKey: 'customerLedger', table: 'customers', cols: [] },
+  { dbKey: 'onlineOrders', table: 'online_orders', cols: [] },
+  { dbKey: 'expenses', table: 'expenses', cols: [] },
+  { dbKey: 'notifications', table: 'activity_logs', cols: [] },
+  { dbKey: 'auditLogs', table: 'activity_logs', cols: [] },
 ];
 
-function pickCols(row: Record<string, unknown>, cols: string[]): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
+const SETTINGS_COLS = [
+  'id', 'storeName', 'tagline', 'address', 'phone', 'email', 'gstin',
+  'invoicePrefix', 'nextInvoiceNumber', 'operatingHours',
+  'loyaltyPointsPer100', 'loyaltyPointValueInr', 'loyaltyMinRedeemPoints',
+  'lowStockDefault', 'expiryAlertDays', 'deliveryFee', 'freeDeliveryThreshold', 'updatedAt',
+];
+const USER_COLS = ['id', 'email', 'passwordHash', 'fullName', 'phone', 'roleId', 'isActive', 'lastLoginAt', 'isDemo', 'createdAt'];
+const CUSTOMER_COLS = ['id', 'customerCode', 'fullName', 'phone', 'email', 'passwordHash', 'creditLimit', 'isActive', 'isDemo', 'createdAt'];
+const PRODUCT_COLS = [
+  'id', 'name', 'sku', 'barcode', 'categoryId', 'brandId', 'unitId', 'description',
+  'purchasePrice', 'sellingPrice', 'mrp', 'taxRate', 'hsnCode', 'minStockLevel',
+  'imageUrl', 'trackExpiry', 'isActive', 'isDemo', 'createdAt',
+];
+const SUPPLIER_COLS = [
+  'id', 'supplierCode', 'businessName', 'contactPerson', 'phone', 'email', 'address',
+  'city', 'state', 'gstin', 'paymentTermsDays', 'isActive', 'isDemo',
+];
+const PURCHASE_ORDER_COLS = [
+  'id', 'poNumber', 'supplierId', 'status', 'trackingStatus', 'orderDate', 'expectedDate',
+  'verifiedAt', 'verifiedById', 'notes', 'subtotal', 'taxAmount', 'totalAmount',
+  'createdById', 'approvedById', 'approvedAt', 'items', 'isDemo',
+];
+const SALE_COLS = [
+  'id', 'invoiceNumber', 'idempotencyKey', 'customerId', 'cashierId', 'channel', 'status',
+  'subtotal', 'discountAmount', 'loyaltyDiscount', 'taxAmount', 'totalAmount', 'paidAmount',
+  'creditAmount', 'notes', 'cancelledAt', 'cancelReason', 'items', 'payments', 'returns', 'isDemo', 'createdAt',
+];
+const ONLINE_ORDER_COLS = [
+  'id', 'orderNumber', 'customerId', 'addressId', 'fulfillmentType', 'paymentMethod',
+  'paymentStatus', 'status', 'subtotal', 'taxAmount', 'deliveryFee', 'totalAmount',
+  'deliveryPersonName', 'deliveryPersonPhone', 'notes', 'cancellationReason', 'saleId',
+  'items', 'isDemo', 'createdAt',
+];
+const BATCH_COLS = [
+  'id', 'batchNumber', 'productId', 'supplierId', 'goodsReceiptId', 'mfgDate', 'expiryDate',
+  'quantityReceived', 'availableQty', 'reservedQty', 'costPrice', 'location', 'status', 'isDemo',
+];
+const EXPENSE_COLS = ['id', 'category', 'description', 'amount', 'expenseDate', 'paymentMode', 'reference', 'createdById', 'isDemo'];
+
+function pickCols(row: Record<string, any>, cols: string[]): Record<string, any> {
+  const out: Record<string, any> = {};
   for (const c of cols) {
-    if (row[c] !== undefined) out[c] = row[c];
+    if (row && row[c] !== undefined) out[c] = row[c];
   }
   return out;
 }
 
+async function selectAll(supabase: SupabaseClient, table: string): Promise<any[]> {
+  const { data, error } = await supabase.from(table).select('*').limit(10000);
+  if (error) throw new Error(`Failed loading ${table}: ${error.message}`);
+  return data || [];
+}
+
 export async function loadDbFromSupabase(supabase: SupabaseClient) {
-  const { data, error } = await supabase.rpc('get_smartmart_snapshot');
-  if (error) throw new Error(`Failed loading Supabase DB snapshot: ${error.message}`);
-  const db = data as Record<string, any>;
-  for (const spec of TABLE_ORDER) {
-    if (spec.dbKey === 'settings') {
-      db.settings = db.settings || { id: 1 };
-    } else {
-      db[spec.dbKey] = Array.isArray(db[spec.dbKey]) ? db[spec.dbKey] : [];
+  const [
+    settingsRows, userRows, customerRows, productRows, supplierRows,
+    purchaseOrderRows, saleRows, onlineOrderRows, batchRows, expenseRows, activityRows,
+  ] = await Promise.all([
+    selectAll(supabase, 'store_settings'),
+    selectAll(supabase, 'users'),
+    selectAll(supabase, 'customers'),
+    selectAll(supabase, 'products'),
+    selectAll(supabase, 'suppliers'),
+    selectAll(supabase, 'purchase_orders'),
+    selectAll(supabase, 'sales'),
+    selectAll(supabase, 'online_orders'),
+    selectAll(supabase, 'product_batches'),
+    selectAll(supabase, 'expenses'),
+    selectAll(supabase, 'activity_logs'),
+  ]);
+
+  const db: Record<string, any> = {
+    settings: { id: 1 },
+    permissions: [],
+    roles: [],
+    users: [],
+    employees: [],
+    categories: [],
+    brands: [],
+    units: [],
+    suppliers: [],
+    supplierProducts: [],
+    products: [],
+    batches: [],
+    inventoryTransactions: [],
+    customers: [],
+    addresses: [],
+    loyaltyAccounts: [],
+    loyaltyTransactions: [],
+    purchaseOrders: [],
+    goodsReceipts: [],
+    supplierPayments: [],
+    sales: [],
+    customerLedger: [],
+    onlineOrders: [],
+    expenses: [],
+    notifications: [],
+    auditLogs: [],
+    idempotencyKeys: [],
+  };
+
+  const settingsRow = settingsRows.find((r: any) => Number(r.id) === 1) || settingsRows[0];
+  if (settingsRow) {
+    db.settings = { ...pickCols(settingsRow, SETTINGS_COLS), id: 1 };
+    db.permissions = settingsRow.permissions || [];
+    db.roles = settingsRow.roles || [];
+    db.categories = settingsRow.categories || [];
+    db.brands = settingsRow.brands || [];
+    db.units = settingsRow.units || [];
+  }
+
+  for (const row of userRows) {
+    db.users.push(pickCols(row, USER_COLS));
+    if (row.employeeId !== null && row.employeeId !== undefined) {
+      db.employees.push({
+        id: row.employeeId,
+        employeeCode: row.employeeCode || `EMP-${String(row.employeeId).padStart(3, '0')}`,
+        userId: row.id,
+        designation: row.designation || 'Staff',
+        department: row.department || 'Operations',
+        salary: row.salary ?? 0,
+        status: row.empStatus || 'ACTIVE',
+        isDemo: Boolean(row.isDemo),
+      });
     }
   }
-  db.idempotencyKeys = (db.sales || [])
-    .map((s: any) => s.idempotencyKey)
-    .filter((k: any) => typeof k === 'string' && k.length > 0);
+
+  for (const row of customerRows) {
+    db.customers.push(pickCols(row, CUSTOMER_COLS));
+    for (const a of row.addresses || []) db.addresses.push({ ...a, customerId: a.customerId ?? row.id });
+    if (row.loyaltyAccount) {
+      db.loyaltyAccounts.push({ ...row.loyaltyAccount, customerId: row.loyaltyAccount.customerId ?? row.id });
+    }
+    for (const t of row.loyaltyTransactions || []) db.loyaltyTransactions.push({ ...t });
+    for (const l of row.ledger || []) db.customerLedger.push({ ...l, customerId: l.customerId ?? row.id });
+  }
+
+  for (const row of productRows) {
+    db.products.push(pickCols(row, PRODUCT_COLS));
+    for (const t of row.inventoryTransactions || []) {
+      db.inventoryTransactions.push({ ...t, productId: t.productId ?? row.id });
+    }
+  }
+
+  for (const row of supplierRows) {
+    db.suppliers.push(pickCols(row, SUPPLIER_COLS));
+    for (const sp of row.supplierProducts || []) db.supplierProducts.push({ ...sp, supplierId: sp.supplierId ?? row.id });
+    for (const p of row.payments || []) db.supplierPayments.push({ ...p, supplierId: p.supplierId ?? row.id });
+  }
+
+  for (const row of purchaseOrderRows) {
+    db.purchaseOrders.push(pickCols(row, PURCHASE_ORDER_COLS));
+    for (const gr of row.goodsReceipts || []) db.goodsReceipts.push({ ...gr, purchaseOrderId: gr.purchaseOrderId ?? row.id });
+  }
+
+  db.sales = saleRows.map((r: any) => pickCols(r, SALE_COLS));
+  db.onlineOrders = onlineOrderRows.map((r: any) => pickCols(r, ONLINE_ORDER_COLS));
+  db.batches = batchRows.map((r: any) => pickCols(r, BATCH_COLS));
+  db.expenses = expenseRows.map((r: any) => pickCols(r, EXPENSE_COLS));
+
+  for (const row of activityRows) {
+    if (row.logType === 'NOTIFICATION') {
+      db.notifications.push({
+        id: row.id, category: row.category, severity: row.severity, title: row.title,
+        message: row.message, entityType: row.entityType, entityId: row.entityId,
+        isRead: Boolean(row.isRead), isCompleted: Boolean(row.isCompleted),
+        subtasks: row.subtasks, metadata: row.metadata, isDemo: Boolean(row.isDemo), createdAt: row.createdAt,
+      });
+    } else if (row.logType === 'AUDIT') {
+      db.auditLogs.push({
+        id: row.id, userId: row.userId, action: row.action, module: row.module,
+        summary: row.summary, metadata: row.metadata, isDemo: Boolean(row.isDemo), createdAt: row.createdAt,
+      });
+    }
+  }
+
+  db.idempotencyKeys = db.sales.map((s: any) => s.idempotencyKey).filter((k: any) => typeof k === 'string' && k.length > 0);
   return db;
+}
+
+function assembleSettingsRow(db: Record<string, any>) {
+  return {
+    ...pickCols(db.settings || { id: 1 }, SETTINGS_COLS),
+    id: 1,
+    permissions: db.permissions || [],
+    roles: db.roles || [],
+    categories: db.categories || [],
+    brands: db.brands || [],
+    units: db.units || [],
+  };
+}
+
+function assembleUserRow(db: Record<string, any>, user: any) {
+  const emp = (db.employees || []).find((e: any) => Number(e.userId) === Number(user.id));
+  return {
+    ...pickCols(user, USER_COLS),
+    employeeId: emp ? emp.id : null,
+    employeeCode: emp ? emp.employeeCode || null : null,
+    designation: emp ? emp.designation || null : null,
+    department: emp ? emp.department || null : null,
+    salary: emp?.salary ?? null,
+    empStatus: emp ? emp.status || 'ACTIVE' : null,
+  };
+}
+
+function assembleCustomerRow(db: Record<string, any>, cust: any) {
+  const cid = Number(cust.id);
+  return {
+    ...pickCols(cust, CUSTOMER_COLS),
+    addresses: (db.addresses || []).filter((a: any) => Number(a.customerId) === cid),
+    loyaltyAccount: (db.loyaltyAccounts || []).find((l: any) => Number(l.customerId) === cid) || null,
+    loyaltyTransactions: (db.loyaltyTransactions || []).filter((t: any) => {
+      const owner = (db.loyaltyAccounts || []).find((l: any) => Number(l.id) === Number(t.loyaltyAccountId));
+      return owner ? Number(owner.customerId) === cid : Number(t.customerId) === cid;
+    }),
+    ledger: (db.customerLedger || []).filter((l: any) => Number(l.customerId) === cid),
+  };
+}
+
+function assembleProductRow(db: Record<string, any>, product: any) {
+  return {
+    ...pickCols(product, PRODUCT_COLS),
+    inventoryTransactions: (db.inventoryTransactions || []).filter((t: any) => Number(t.productId) === Number(product.id)),
+  };
+}
+
+function assembleSupplierRow(db: Record<string, any>, supplier: any) {
+  const sid = Number(supplier.id);
+  return {
+    ...pickCols(supplier, SUPPLIER_COLS),
+    supplierProducts: (db.supplierProducts || []).filter((sp: any) => Number(sp.supplierId) === sid),
+    payments: (db.supplierPayments || []).filter((p: any) => Number(p.supplierId) === sid),
+  };
+}
+
+function assemblePurchaseOrderRow(db: Record<string, any>, po: any) {
+  return {
+    ...pickCols(po, PURCHASE_ORDER_COLS),
+    goodsReceipts: (db.goodsReceipts || []).filter((gr: any) => Number(gr.purchaseOrderId) === Number(po.id)),
+  };
+}
+
+function assembleActivityRows(db: Record<string, any>) {
+  const nowIso = new Date().toISOString();
+  const notifications = (db.notifications || []).map((n: any) => ({
+    uid: `NOTIFICATION:${n.id}`, id: n.id, logType: 'NOTIFICATION',
+    category: n.category ?? null, severity: n.severity ?? 'INFO', title: n.title ?? null,
+    message: n.message ?? null, entityType: n.entityType ?? null, entityId: n.entityId ?? null,
+    isRead: Boolean(n.isRead), isCompleted: Boolean(n.isCompleted),
+    subtasks: n.subtasks ?? null, userId: null, action: null, module: null, summary: null,
+    metadata: n.metadata ?? null, isDemo: Boolean(n.isDemo), createdAt: n.createdAt || nowIso,
+  }));
+  const auditLogs = (db.auditLogs || []).map((a: any) => ({
+    uid: `AUDIT:${a.id}`, id: a.id, logType: 'AUDIT',
+    category: null, severity: null, title: null, message: null, entityType: null, entityId: null,
+    isRead: null, isCompleted: null, subtasks: null,
+    userId: a.userId ?? null, action: a.action ?? null, module: a.module ?? null,
+    summary: a.summary ?? null, metadata: a.metadata ?? null,
+    isDemo: Boolean(a.isDemo), createdAt: a.createdAt || nowIso,
+  }));
+  return [...notifications, ...auditLogs];
+}
+
+async function upsertChunked(supabase: SupabaseClient, table: string, rows: any[], conflict = 'id') {
+  for (let i = 0; i < rows.length; i += 200) {
+    const chunk = rows.slice(i, i + 200);
+    const { error } = await supabase.from(table).upsert(chunk, { onConflict: conflict });
+    if (error) throw new Error(`Upsert failed on ${table}: ${error.message}`);
+  }
+}
+
+async function syncAssembledRows(
+  supabase: SupabaseClient,
+  table: string,
+  beforeRows: any[],
+  afterRows: any[],
+  opts: { key?: string; forceReplaceAll?: boolean } = {}
+) {
+  const key = opts.key || 'id';
+  const forceReplaceAll = Boolean(opts.forceReplaceAll);
+
+  if (forceReplaceAll) {
+    const query = key === 'uid'
+      ? supabase.from(table).delete().neq('uid', '')
+      : supabase.from(table).delete().gte('id', 0);
+    const { error } = await query;
+    if (error) throw new Error(`Reset clear failed on ${table}: ${error.message}`);
+    await upsertChunked(supabase, table, afterRows, key);
+    return;
+  }
+
+  const afterKeys = new Set(afterRows.map((r) => String(r[key])));
+  const deletedKeys = beforeRows.map((r) => r[key]).filter((k) => !afterKeys.has(String(k)));
+  if (deletedKeys.length > 0) {
+    const { error } = await supabase.from(table).delete().in(key, deletedKeys);
+    if (error) throw new Error(`Delete failed on ${table}: ${error.message}`);
+  }
+
+  const beforeMap = new Map(beforeRows.map((r) => [String(r[key]), JSON.stringify(r)]));
+  const toUpsert = afterRows.filter((r) => beforeMap.get(String(r[key])) !== JSON.stringify(r));
+  await upsertChunked(supabase, table, toUpsert, key);
+}
+
+async function syncFlat(
+  supabase: SupabaseClient,
+  table: string,
+  cols: string[],
+  beforeRows: any[],
+  afterRows: any[],
+  forceReplaceAll: boolean
+) {
+  await syncAssembledRows(
+    supabase,
+    table,
+    (beforeRows || []).map((r) => pickCols(r, cols)),
+    (afterRows || []).map((r) => pickCols(r, cols)),
+    { forceReplaceAll }
+  );
 }
 
 export async function syncChangesToSupabase(
@@ -145,65 +355,54 @@ export async function syncChangesToSupabase(
   afterDb: Record<string, any>,
   forceReplaceAll = false
 ) {
-  // 1. Delete removed rows in reverse FK order
-  if (forceReplaceAll) {
-    for (const spec of [...TABLE_ORDER].reverse()) {
-      if (spec.dbKey === 'settings') continue;
-      const { error } = await supabase.from(spec.table).delete().gte('id', 0);
-      if (error) throw new Error(`Reset clear failed on ${spec.table}: ${error.message}`);
+  if (!forceReplaceAll) {
+    const beforeSettings = assembleSettingsRow(beforeDb);
+    const afterSettings = assembleSettingsRow(afterDb);
+    const stripUpdatedAt = (row: Record<string, any>) => { const { updatedAt, ...rest } = row; void updatedAt; return rest; };
+    if (JSON.stringify(stripUpdatedAt(beforeSettings)) !== JSON.stringify(stripUpdatedAt(afterSettings))) {
+      const { error } = await supabase
+        .from('store_settings')
+        .upsert({ ...afterSettings, updatedAt: new Date().toISOString() }, { onConflict: 'id' });
+      if (error) throw new Error(`Upsert failed on store_settings: ${error.message}`);
     }
   } else {
-    for (const spec of [...TABLE_ORDER].reverse()) {
-      if (spec.dbKey === 'settings') continue;
-      const prevRows: any[] = beforeDb[spec.dbKey] || [];
-      const nextRows: any[] = afterDb[spec.dbKey] || [];
-      const nextIds = new Set(nextRows.map((r) => Number(r.id)));
-      const deletedIds = prevRows.map((r) => Number(r.id)).filter((id) => !nextIds.has(id));
-      if (deletedIds.length > 0) {
-        const { error } = await supabase.from(spec.table).delete().in('id', deletedIds);
-        if (error) throw new Error(`Delete failed on ${spec.table}: ${error.message}`);
-      }
-    }
+    const { error } = await supabase.from('store_settings').delete().gte('id', 0);
+    if (error) throw new Error(`Reset clear failed on store_settings: ${error.message}`);
+    await upsertChunked(supabase, 'store_settings', [{ ...assembleSettingsRow(afterDb), updatedAt: new Date().toISOString() }]);
   }
 
-  // 2. Upsert changed/new rows in forward FK order
-  for (const spec of TABLE_ORDER) {
-    if (spec.dbKey === 'settings') {
-      const prevJson = JSON.stringify(beforeDb.settings || {});
-      const nextSettings = { ...(afterDb.settings || {}), id: 1, updatedAt: new Date().toISOString() };
-      if (forceReplaceAll || prevJson !== JSON.stringify(afterDb.settings || {})) {
-        const { error } = await supabase
-          .from(spec.table)
-          .upsert(pickCols(nextSettings, spec.cols), { onConflict: 'id' });
-        if (error) throw new Error(`Upsert failed on ${spec.table}: ${error.message}`);
-      }
-      continue;
-    }
+  await syncAssembledRows(supabase, 'users',
+    (beforeDb.users || []).map((u: any) => assembleUserRow(beforeDb, u)),
+    (afterDb.users || []).map((u: any) => assembleUserRow(afterDb, u)),
+    { forceReplaceAll });
 
-    const prevMap = new Map<number, string>();
-    if (!forceReplaceAll) {
-      for (const r of beforeDb[spec.dbKey] || []) {
-        prevMap.set(Number(r.id), JSON.stringify(pickCols(r, spec.cols)));
-      }
-    }
+  await syncAssembledRows(supabase, 'customers',
+    (beforeDb.customers || []).map((c: any) => assembleCustomerRow(beforeDb, c)),
+    (afterDb.customers || []).map((c: any) => assembleCustomerRow(afterDb, c)),
+    { forceReplaceAll });
 
-    const nextRows: any[] = afterDb[spec.dbKey] || [];
-    const toUpsert: Record<string, unknown>[] = [];
-    for (const r of nextRows) {
-      const clean = pickCols(r, spec.cols);
-      const cleanJson = JSON.stringify(clean);
-      if (forceReplaceAll || prevMap.get(Number(r.id)) !== cleanJson) {
-        toUpsert.push(clean);
-      }
-    }
+  await syncAssembledRows(supabase, 'suppliers',
+    (beforeDb.suppliers || []).map((s: any) => assembleSupplierRow(beforeDb, s)),
+    (afterDb.suppliers || []).map((s: any) => assembleSupplierRow(afterDb, s)),
+    { forceReplaceAll });
 
-    if (toUpsert.length > 0) {
-      // Chunk into 200 rows per batch
-      for (let i = 0; i < toUpsert.length; i += 200) {
-        const chunk = toUpsert.slice(i, i + 200);
-        const { error } = await supabase.from(spec.table).upsert(chunk, { onConflict: 'id' });
-        if (error) throw new Error(`Upsert failed on ${spec.table}: ${error.message}`);
-      }
-    }
-  }
+  await syncAssembledRows(supabase, 'products',
+    (beforeDb.products || []).map((p: any) => assembleProductRow(beforeDb, p)),
+    (afterDb.products || []).map((p: any) => assembleProductRow(afterDb, p)),
+    { forceReplaceAll });
+
+  await syncAssembledRows(supabase, 'purchase_orders',
+    (beforeDb.purchaseOrders || []).map((po: any) => assemblePurchaseOrderRow(beforeDb, po)),
+    (afterDb.purchaseOrders || []).map((po: any) => assemblePurchaseOrderRow(afterDb, po)),
+    { forceReplaceAll });
+
+  await syncFlat(supabase, 'sales', SALE_COLS, beforeDb.sales, afterDb.sales, forceReplaceAll);
+  await syncFlat(supabase, 'online_orders', ONLINE_ORDER_COLS, beforeDb.onlineOrders, afterDb.onlineOrders, forceReplaceAll);
+  await syncFlat(supabase, 'product_batches', BATCH_COLS, beforeDb.batches, afterDb.batches, forceReplaceAll);
+  await syncFlat(supabase, 'expenses', EXPENSE_COLS, beforeDb.expenses, afterDb.expenses, forceReplaceAll);
+
+  await syncAssembledRows(supabase, 'activity_logs',
+    assembleActivityRows(beforeDb),
+    assembleActivityRows(afterDb),
+    { key: 'uid', forceReplaceAll });
 }

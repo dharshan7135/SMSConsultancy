@@ -27,9 +27,12 @@ const backendEnv = readEnvMap(path.join(root, 'backend', '.env'));
 const forceBackend = process.env.ENABLE_BACKEND === 'true' || frontendEnv.VITE_ENABLE_BACKEND === 'true';
 const hasRealDbUrl =
   Boolean(backendEnv.DATABASE_URL) &&
-  !backendEnv.DATABASE_URL.includes('[YOUR-DB-PASSWORD]');
+  !backendEnv.DATABASE_URL.includes('[YOUR-DB-PASSWORD]') &&
+  !backendEnv.DATABASE_URL.includes('[PROJECT-REF]');
+const localFunctionUrl = String(frontendEnv.VITE_SUPABASE_FUNCTION_URL || '').startsWith('http://localhost');
 const shouldStartLocalBackend =
   forceBackend ||
+  localFunctionUrl ||
   (frontendEnv.VITE_BACKEND_MODE !== 'supabase' && hasRealDbUrl);
 
 const procs = [];
@@ -102,10 +105,10 @@ ensureInstalled('frontend');
 
 if (shouldStartLocalBackend) {
   ensureInstalled('backend');
-  console.log('[SmartMart] Starting Local Express Backend (http://localhost:5000) + Frontend (http://localhost:5173)...');
+  console.log('[SmartMart] Starting Local Backend (http://localhost:5000) + Frontend (http://localhost:5173)...');
   startService('Backend', 'backend');
 } else {
-  console.log('[SmartMart] Live Supabase Cloud Backend is active (frontend/.env -> VITE_BACKEND_MODE=supabase).');
+  console.log('[SmartMart] Supabase Edge Function is active (frontend/.env -> VITE_SUPABASE_FUNCTION_URL=' + (frontendEnv.VITE_SUPABASE_FUNCTION_URL || 'default') + ').');
   console.log('[SmartMart] Starting SmartMart ERP (http://localhost:5173) & Storefront (http://localhost:5173/shop)...');
 }
 
