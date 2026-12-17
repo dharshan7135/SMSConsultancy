@@ -5,19 +5,19 @@ import {
   Camera,
   Plus,
   Minus,
-  Trash2,
-  UserCheck,
+  Trash,
+  UserBadgeCheck,
   Printer,
-  FileDown,
+  PageDown,
   CreditCard,
-  Banknote,
-  Smartphone,
-  BookOpenCheck,
-  Split,
-  CheckCircle2,
-  ShoppingCart,
+  Cash,
+  SmartphoneDevice,
+  JournalPage,
+  HorizontalSplit,
+  CheckCircle,
+  Cart,
   Eye,
-} from 'lucide-react';
+} from 'iconoir-react';
 import { api, getErrorMessage, DB_UPDATED_EVENT } from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -32,11 +32,11 @@ import { ThermalReceipt } from '../../components/ui/ThermalReceipt';
 import { getProductImageUrl } from '../../utils/productImages';
 
 const PAYMENT_OPTIONS = [
-  { id: 'CASH', label: 'Cash', icon: Banknote, color: 'var(--color-cash)' },
-  { id: 'UPI', label: 'UPI / QR', icon: Smartphone, color: 'var(--color-upi)' },
+  { id: 'CASH', label: 'Cash', icon: Cash, color: 'var(--color-cash)' },
+  { id: 'UPI', label: 'UPI / QR', icon: SmartphoneDevice, color: 'var(--color-upi)' },
   { id: 'CARD', label: 'Card', icon: CreditCard, color: 'var(--color-card)' },
-  { id: 'CREDIT', label: 'Credit', icon: BookOpenCheck, color: 'var(--color-credit)' },
-  { id: 'SPLIT', label: 'Split', icon: Split, color: 'var(--color-ink)' },
+  { id: 'CREDIT', label: 'Credit', icon: JournalPage, color: 'var(--color-credit)' },
+  { id: 'SPLIT', label: 'Split', icon: HorizontalSplit, color: 'var(--color-ink)' },
 ];
 
 export function PosPage() {
@@ -488,7 +488,7 @@ export function PosPage() {
           {/* Customer Selector */}
           <div className="space-y-1.5">
             <label className="text-xs font-medium flex items-center gap-1.5" style={{ color: 'var(--color-ink-muted)' }}>
-              <UserCheck className="h-3.5 w-3.5" /> {t('billing.customerOptional')}
+              <UserBadgeCheck className="h-3.5 w-3.5" /> {t('billing.customerOptional')}
             </label>
             <select
               value={selectedCustomerId}
@@ -529,7 +529,7 @@ export function PosPage() {
           <div className="max-h-56 overflow-y-auto divide-y border rounded-lg" style={{ borderColor: 'var(--color-border)' }}>
             {cart.length === 0 ? (
               <div className="p-7 text-center text-xs flex flex-col items-center gap-1.5" style={{ color: 'var(--color-ink-muted)' }}>
-                <ShoppingCart className="h-7 w-7 opacity-25" />
+                <Cart className="h-7 w-7 opacity-25" />
                 <span className="font-medium">{t('billing.emptyCart')}</span>
                 <span>{t('billing.emptyCartHint')}</span>
               </div>
@@ -576,7 +576,7 @@ export function PosPage() {
                       className="p-1 rounded-md cursor-pointer ml-1" style={{ color: 'var(--color-danger)', backgroundColor: 'var(--color-danger-soft)', borderRadius: '4px' }}
                       aria-label="Remove item"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <Trash className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </div>
@@ -790,7 +790,7 @@ export function PosPage() {
             loading={submitting}
             onClick={handleCheckout}
           >
-            <CheckCircle2 className="h-4 w-4" /> {t('billing.completeSale')} · {formatINR(totals.totalAmount)}
+            <CheckCircle className="h-4 w-4" /> {t('billing.completeSale')} · {formatINR(totals.totalAmount)}
           </Button>
         </div>
       </div>
@@ -817,7 +817,7 @@ export function PosPage() {
                 <Printer className="h-4 w-4" /> Print Receipt
               </Button>
               <Button onClick={() => downloadPdf(completedSale.id, completedSale.invoiceNumber)}>
-                <FileDown className="h-4 w-4" /> Download PDF
+                <PageDown className="h-4 w-4" /> Download PDF
               </Button>
             </div>
           </div>

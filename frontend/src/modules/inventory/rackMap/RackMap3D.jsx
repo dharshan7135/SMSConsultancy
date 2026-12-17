@@ -1,5 +1,13 @@
 import { useRef, useState } from 'react';
-import { RotateCcw, ZoomIn, ZoomOut, Compass, MapPin, Move3d, Eye } from 'lucide-react';
+import {
+  Undo,
+  ZoomIn,
+  ZoomOut,
+  Compass,
+  MapPin,
+  Box3dCenter,
+  Eye,
+} from 'iconoir-react';
 import { useLanguage } from '../../../contexts/LanguageContext';
 
 const CAMERA_PRESETS = {
@@ -478,7 +486,7 @@ export function RackMap3D({
         style={{ backgroundColor: 'var(--color-surface-subtle)', borderColor: 'var(--color-border)' }}
       >
         <div className="flex items-center gap-2 text-xs">
-          <Move3d className="h-4 w-4" style={{ color: 'var(--color-accent-text)' }} />
+          <Box3dCenter className="h-4 w-4" style={{ color: 'var(--color-accent-text)' }} />
           <span className="font-semibold">Interactive 3D Store View</span>
           <span className="hidden sm:inline text-[11px]" style={{ color: 'var(--color-ink-muted)' }}>
             · Drag to orbit · Click any rack to inspect
@@ -538,7 +546,7 @@ export function RackMap3D({
             title="Reset 3D camera"
             aria-label="Reset 3D camera"
           >
-            <RotateCcw className="h-3.5 w-3.5" />
+            <Undo className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>

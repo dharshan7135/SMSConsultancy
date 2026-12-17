@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Package, MapPin, Boxes, ClockAlert, Tags } from 'lucide-react';
+import {
+  Package,
+  MapPin,
+  Packages,
+  Alarm,
+  Label,
+} from 'iconoir-react';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { ProductsPage } from './ProductsPage';
@@ -43,17 +49,17 @@ export function StockInventoryPage({ defaultTab = 'products' }) {
     {
       id: 'stock',
       label: lang === 'ta' ? 'இருப்பு கட்டுப்பாடு & நகர்வு' : 'Stock Control & Movements',
-      icon: Boxes,
+      icon: Packages,
     },
     {
       id: 'expiry',
       label: lang === 'ta' ? 'காலாவதி & FEFO' : 'Expiry & FEFO Alerts',
-      icon: ClockAlert,
+      icon: Alarm,
     },
     {
       id: 'categories',
       label: lang === 'ta' ? 'வகைகள் & பிராண்டுகள்' : 'Categories & Brands',
-      icon: Tags,
+      icon: Label,
     },
   ];
 

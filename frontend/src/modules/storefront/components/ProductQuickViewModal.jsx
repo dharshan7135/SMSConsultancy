@@ -1,4 +1,10 @@
-import { Plus, PackageCheck, ShieldCheck, CalendarClock, Tag } from 'lucide-react';
+import {
+  Plus,
+  BadgeCheck,
+  ShieldCheck,
+  Calendar,
+  Label,
+} from 'iconoir-react';
 import { useLanguage } from '../../../contexts/LanguageContext';
 import { formatINR, formatDateIN } from '../../../utils/formatters';
 import { getProductImageUrl } from '../../../utils/productImages';
@@ -73,7 +79,7 @@ export function ProductQuickViewModal({ product, inCartQty, onClose, onAddToCart
             </div>
             {savings > 0 && (
               <div className="inline-flex items-center gap-1 text-xs font-semibold" style={{ color: 'var(--color-success)' }}>
-                <Tag className="h-3.5 w-3.5" />
+                <Label className="h-3.5 w-3.5" />
                 {t('shop.youSave', { amount: formatINR(savings) })}
               </div>
             )}
@@ -90,7 +96,7 @@ export function ProductQuickViewModal({ product, inCartQty, onClose, onAddToCart
             </div>
             <div className="rounded-lg border p-2.5" style={{ borderColor: 'var(--color-border)' }}>
               <div className="flex items-center gap-1" style={{ color: 'var(--color-ink-muted)' }}>
-                <PackageCheck className="h-3.5 w-3.5" /> {t('shop.availability')}
+                <BadgeCheck className="h-3.5 w-3.5" /> {t('shop.availability')}
               </div>
               <div className="font-mono-num font-semibold mt-0.5">
                 {product.inStock ? t('shop.unitsAvailable', { count: product.availableStock }) : t('shop.outOfStock')}
@@ -98,7 +104,7 @@ export function ProductQuickViewModal({ product, inCartQty, onClose, onAddToCart
             </div>
             <div className="rounded-lg border p-2.5" style={{ borderColor: 'var(--color-border)' }}>
               <div className="flex items-center gap-1" style={{ color: 'var(--color-ink-muted)' }}>
-                <CalendarClock className="h-3.5 w-3.5" /> {t('shop.freshness')}
+                <Calendar className="h-3.5 w-3.5" /> {t('shop.freshness')}
               </div>
               <div className="font-mono-num font-semibold mt-0.5">
                 {product.nearestExpiryDate ? formatDateIN(product.nearestExpiryDate) : lang === 'ta' ? 'புதிய இருப்பு' : 'Fresh Batch'}

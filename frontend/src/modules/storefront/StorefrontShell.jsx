@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, useMemo, useRef, useCallback } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { ShoppingCart } from 'lucide-react';
+import { Cart } from 'iconoir-react';
 import { shopApi, getErrorMessage, DB_UPDATED_EVENT } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
@@ -709,7 +709,7 @@ export function StorefrontShell() {
               }}
             >
               <span className="flex items-center gap-2">
-                <ShoppingCart className="h-4 w-4" style={{ color: 'var(--color-accent)' }} />
+                <Cart className="h-4 w-4" style={{ color: 'var(--color-accent)' }} />
                 {totalCartCount} {lang === 'ta' ? 'பொருள்' : 'item(s)'}
               </span>
               <span

@@ -1,4 +1,4 @@
-import { SlidersHorizontal, Tag, CheckCircle2, RotateCcw } from 'lucide-react';
+import { FilterList, Label, CheckCircle, Undo } from 'iconoir-react';
 import { useLanguage } from '../../../contexts/LanguageContext';
 
 export function CategoryRail({
@@ -85,7 +85,7 @@ export function CategoryRail({
       >
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold mr-1" style={{ color: 'var(--color-ink-muted)' }}>
-            <SlidersHorizontal className="h-3.5 w-3.5" />
+            <FilterList className="h-3.5 w-3.5" />
             {t('shop.showingProducts', { count: filteredCount })}
           </span>
 
@@ -99,7 +99,7 @@ export function CategoryRail({
               borderColor: inStockOnly ? 'var(--color-success)' : 'var(--color-border)',
             }}
           >
-            <CheckCircle2 className="h-3.5 w-3.5" />
+            <CheckCircle className="h-3.5 w-3.5" />
             {t('shop.inStockOnly')}
           </button>
 
@@ -113,7 +113,7 @@ export function CategoryRail({
               borderColor: dealsOnly ? 'var(--color-accent)' : 'var(--color-border)',
             }}
           >
-            <Tag className="h-3.5 w-3.5" />
+            <Label className="h-3.5 w-3.5" />
             {t('shop.dealsOnly')}
           </button>
 
@@ -124,7 +124,7 @@ export function CategoryRail({
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold hover:underline cursor-pointer"
               style={{ color: 'var(--color-ink-muted)' }}
             >
-              <RotateCcw className="h-3 w-3" />
+              <Undo className="h-3 w-3" />
               {t('shop.clearFilters')}
             </button>
           )}

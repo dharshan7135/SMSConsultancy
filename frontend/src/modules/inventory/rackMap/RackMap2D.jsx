@@ -1,5 +1,14 @@
 import { useRef } from 'react';
-import { MapPin, Package, Warehouse, Snowflake, Store, CheckCircle2, AlertTriangle, XCircle } from 'lucide-react';
+import {
+  MapPin,
+  Package,
+  Garage,
+  SnowFlake,
+  Shop,
+  CheckCircle,
+  WarningTriangle,
+  XmarkCircle,
+} from 'iconoir-react';
 import { useLanguage } from '../../../contexts/LanguageContext';
 
 function getRackHealth(rack) {
@@ -86,9 +95,9 @@ function RackBayCard({
             <span className="font-display font-bold text-sm truncate" style={{ color: 'var(--color-ink)' }}>
               {rack.label}
             </span>
-            {health === 'OK' && <CheckCircle2 className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--color-success)' }} />}
-            {health === 'WARN' && <AlertTriangle className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--color-warning)' }} />}
-            {health === 'OUT' && <XCircle className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--color-danger)' }} />}
+            {health === 'OK' && <CheckCircle className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--color-success)' }} />}
+            {health === 'WARN' && <WarningTriangle className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--color-warning)' }} />}
+            {health === 'OUT' && <XmarkCircle className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--color-danger)' }} />}
           </div>
           <div className="text-[11px] truncate" style={{ color: 'var(--color-ink-muted)' }}>
             {rack.categories[0] || rack.hintLabel}
@@ -307,7 +316,7 @@ export function RackMap2D({
             style={{ backgroundColor: 'var(--color-surface)', borderColor: 'var(--color-border-strong)' }}
           >
             <div className="flex items-center gap-2">
-              <Warehouse className="h-4 w-4" style={{ color: 'var(--color-warning)' }} />
+              <Garage className="h-4 w-4" style={{ color: 'var(--color-warning)' }} />
               <div>
                 <div className="text-xs font-bold">Backroom Godown Bay</div>
                 <div className="text-[11px]" style={{ color: 'var(--color-ink-muted)' }}>Reserve & bulk stock</div>
@@ -326,7 +335,7 @@ export function RackMap2D({
             style={{ backgroundColor: 'var(--color-surface)', borderColor: 'var(--color-border-strong)' }}
           >
             <div className="flex items-center gap-2">
-              <Snowflake className="h-4 w-4" style={{ color: 'var(--color-upi)' }} />
+              <SnowFlake className="h-4 w-4" style={{ color: 'var(--color-upi)' }} />
               <div>
                 <div className="text-xs font-bold">Cold Storage Zone</div>
                 <div className="text-[11px]" style={{ color: 'var(--color-ink-muted)' }}>Dairy & chilled batches</div>
@@ -473,7 +482,7 @@ export function RackMap2D({
           }}
         >
           <span className="inline-flex items-center gap-2 font-semibold">
-            <Store className="h-4 w-4" style={{ color: 'var(--color-accent)' }} />
+            <Shop className="h-4 w-4" style={{ color: 'var(--color-accent)' }} />
             Store Entrance &amp; POS Billing Counters
           </span>
           <span className="inline-flex items-center gap-1.5 text-[11px] opacity-85">

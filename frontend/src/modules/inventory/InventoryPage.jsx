@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeftRight, ClipboardCheck, PlusCircle, ClockAlert } from 'lucide-react';
+import {
+  DataTransferBoth,
+  ClipboardCheck,
+  PlusCircle,
+  Alarm,
+} from 'iconoir-react';
 import { api, getErrorMessage, DB_UPDATED_EVENT } from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -198,13 +203,13 @@ export function InventoryPage({ embedded = false }) {
             <>
               <Link to="/expiry">
                 <Button variant="secondary" size="sm">
-                  <ClockAlert className="h-3.5 w-3.5" /> {t('inventory.expiryWatchlist')}
+                  <Alarm className="h-3.5 w-3.5" /> {t('inventory.expiryWatchlist')}
                 </Button>
               </Link>
               {hasPermission('inventory.adjust') && (
                 <>
                   <Button variant="secondary" size="sm" onClick={() => setTransferOpen(true)}>
-                    <ArrowLeftRight className="h-3.5 w-3.5" /> {t('inventory.transferStock')}
+                    <DataTransferBoth className="h-3.5 w-3.5" /> {t('inventory.transferStock')}
                   </Button>
                   <Button variant="secondary" size="sm" onClick={() => setReconcileOpen(true)}>
                     <ClipboardCheck className="h-3.5 w-3.5" /> {t('inventory.reconcile')}
@@ -227,7 +232,7 @@ export function InventoryPage({ embedded = false }) {
         hasPermission('inventory.adjust') && (
           <div className="flex flex-wrap items-center justify-end gap-2">
             <Button variant="secondary" size="sm" onClick={() => setTransferOpen(true)}>
-              <ArrowLeftRight className="h-3.5 w-3.5" /> {t('inventory.transferStock')}
+              <DataTransferBoth className="h-3.5 w-3.5" /> {t('inventory.transferStock')}
             </Button>
             <Button variant="secondary" size="sm" onClick={() => setReconcileOpen(true)}>
               <ClipboardCheck className="h-3.5 w-3.5" /> {t('inventory.reconcile')}

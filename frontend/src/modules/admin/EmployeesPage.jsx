@@ -4,13 +4,13 @@ import {
   Shield,
   CalendarCheck,
   Wallet,
-  Briefcase,
-  Users,
-  ClipboardList,
-  CheckCircle2,
+  Suitcase,
+  Group,
+  TaskList,
+  CheckCircle,
   Clock,
   Eye,
-} from 'lucide-react';
+} from 'iconoir-react';
 import { api, getErrorMessage } from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -320,7 +320,7 @@ export function EmployeesPage() {
                   setWorkModalOpen(true);
                 }}
               >
-                <ClipboardList className="h-3.5 w-3.5" /> Log Work
+                <TaskList className="h-3.5 w-3.5" /> Log Work
               </Button>
             )}
             {hasPermission('employees.manage') && (
@@ -395,9 +395,9 @@ export function EmployeesPage() {
           {[
             { id: 'attendance', label: 'Daily Attendance', icon: CalendarCheck },
             { id: 'payroll', label: 'Salary & Payroll', icon: Wallet },
-            { id: 'work', label: 'Work Done Today', icon: Briefcase },
-            { id: 'staff', label: 'Staff Directory', icon: Users },
-            { id: 'audit', label: 'Audit Logs', icon: ClipboardList },
+            { id: 'work', label: 'Work Done Today', icon: Suitcase },
+            { id: 'staff', label: 'Staff Directory', icon: Group },
+            { id: 'audit', label: 'Audit Logs', icon: TaskList },
             { id: 'permissions', label: 'Role Permissions', icon: Shield },
           ].map((tb) => {
             const Icon = tb.icon;
@@ -674,7 +674,7 @@ export function EmployeesPage() {
                       >
                         <div className="flex items-center gap-1.5 min-w-0">
                           {wl.status === 'DONE' ? (
-                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--color-success)' }} />
+                            <CheckCircle className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--color-success)' }} />
                           ) : (
                             <Clock className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--color-warning)' }} />
                           )}

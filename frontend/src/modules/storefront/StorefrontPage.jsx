@@ -1,5 +1,5 @@
 import { useDeferredValue, useMemo, useRef } from 'react';
-import { PackageSearch } from 'lucide-react';
+import { AreaSearch } from 'iconoir-react';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { Button } from '../../components/ui/Button';
 import { MorphingInfinity } from '@/components/loading-ui/morphing-infinity';
@@ -154,7 +154,7 @@ export function StorefrontPage() {
           <MorphingInfinity className="size-24" containerClassName="min-h-[320px]" />
         ) : filteredProducts.length === 0 ? (
           <div className="erp-card p-10 text-center space-y-3">
-            <PackageSearch className="h-9 w-9 mx-auto" style={{ color: 'var(--color-ink-muted)' }} />
+            <AreaSearch className="h-9 w-9 mx-auto" style={{ color: 'var(--color-ink-muted)' }} />
             <div className="font-display font-bold text-base">{t('shop.noProductsTitle')}</div>
             <p className="text-xs max-w-md mx-auto" style={{ color: 'var(--color-ink-muted)' }}>
               {t('shop.noProductsSub')}

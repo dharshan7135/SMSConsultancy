@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
-  CalendarClock,
+  Calendar,
   Check,
-  CheckCircle2,
-  ChevronDown,
-  ClipboardList,
+  CheckCircle,
+  NavArrowDown,
+  TaskList,
   Eye,
-  FileDown,
-  PackageCheck,
+  PageDown,
+  BadgeCheck,
   Phone,
   Plus,
-  Sparkles,
-} from 'lucide-react';
+  Sparks,
+} from 'iconoir-react';
 import { formatDateIN, formatINR } from '../../utils/formatters';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
@@ -182,7 +182,7 @@ export function VisualTrackingSection({
                 className="inline-flex h-7 w-7 items-center justify-center rounded-lg"
                 style={{ backgroundColor: 'var(--color-accent-soft)', color: 'var(--color-accent-text)' }}
               >
-                <Sparkles className="h-4 w-4" />
+                <Sparks className="h-4 w-4" />
               </span>
               <h2 className="font-display text-base font-bold">
                 {t('suppliers.visualTracking.title')}
@@ -305,8 +305,8 @@ export function VisualTrackingSection({
         {transitionBanner && (() => {
           const fromCol = columns.find((c) => c.key === transitionBanner.fromStage);
           const toCol = columns.find((c) => c.key === transitionBanner.toStage);
-          const FromIcon = fromCol?.icon || ClipboardList;
-          const ToIcon = toCol?.icon || CheckCircle2;
+          const FromIcon = fromCol?.icon || TaskList;
+          const ToIcon = toCol?.icon || CheckCircle;
           return (
             <div
               className="rounded-xl border px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3 vt-banner-enter"
@@ -505,7 +505,7 @@ export function VisualTrackingSection({
                             </span>
                           )}
                           <span className="inline-flex items-center gap-1">
-                            <CalendarClock className="h-3 w-3" /> Ordered {formatDateIN(order.orderDate)}
+                            <Calendar className="h-3 w-3" /> Ordered {formatDateIN(order.orderDate)}
                           </span>
                           {order.expectedDate && activeStage !== 'VERIFIED' && (
                             <span
@@ -774,7 +774,7 @@ export function VisualTrackingSection({
                     >
                       <div className="flex items-center gap-1">
                         <Button variant="ghost" size="sm" onClick={() => toggleExpanded(order.id)}>
-                          <ChevronDown
+                          <NavArrowDown
                             className={`h-3.5 w-3.5 transition-transform duration-200 ${
                               isExpanded ? 'rotate-180' : ''
                             }`}
@@ -797,7 +797,7 @@ export function VisualTrackingSection({
                           onClick={() => onDownloadPdf(order)}
                           title="Download Order PDF"
                         >
-                          <FileDown className="h-3.5 w-3.5" />
+                          <PageDown className="h-3.5 w-3.5" />
                         </Button>
                       </div>
 
@@ -810,7 +810,7 @@ export function VisualTrackingSection({
                               loading={isMoving}
                               onClick={() => triggerStatusTransition(order, 'VERIFIED', true)}
                             >
-                              <PackageCheck className="h-3.5 w-3.5" />
+                              <BadgeCheck className="h-3.5 w-3.5" />
                               {t('suppliers.verifyAndStockBtn')}
                             </Button>
                           )}

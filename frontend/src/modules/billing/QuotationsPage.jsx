@@ -1,14 +1,14 @@
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import {
   Plus,
-  FileDown,
-  CheckCircle2,
+  PageDown,
+  CheckCircle,
   ArrowRightCircle,
   Search,
-  Trash2,
+  Trash,
   Printer,
-  PackageCheck,
-} from 'lucide-react';
+  BadgeCheck,
+} from 'iconoir-react';
 import { api, getErrorMessage } from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 import { useLanguage } from '../../contexts/LanguageContext';
@@ -320,7 +320,7 @@ export function QuotationsPage() {
             onClick={() => downloadBlobFromApi(`/quotations/${r.id}/pdf`, `Quotation-${r.quotationNumber}.pdf`)}
             title="Download Quotation PDF"
           >
-            <FileDown className="h-3.5 w-3.5" />
+            <PageDown className="h-3.5 w-3.5" />
           </Button>
           {r.status === 'SENT' && (
             <Button size="sm" variant="secondary" onClick={() => handleStatusChange(r, 'ACCEPTED')}>
@@ -583,7 +583,7 @@ export function QuotationsPage() {
                             onClick={() => setQuoteItems((prev) => prev.filter((x) => x.productId !== it.productId))}
                             className="p-1 rounded hover:bg-[var(--color-danger-soft)] cursor-pointer"
                           >
-                            <Trash2 className="h-3.5 w-3.5" style={{ color: 'var(--color-danger)' }} />
+                            <Trash className="h-3.5 w-3.5" style={{ color: 'var(--color-danger)' }} />
                           </button>
                         </td>
                       </tr>
@@ -660,7 +660,7 @@ export function QuotationsPage() {
             <div className="flex justify-end gap-2">
               <Button variant="secondary" onClick={() => setConvertTarget(null)}>Cancel</Button>
               <Button loading={converting} onClick={handleConvertToBill}>
-                <CheckCircle2 className="h-3.5 w-3.5" /> Confirm &amp; Generate Bill
+                <CheckCircle className="h-3.5 w-3.5" /> Confirm &amp; Generate Bill
               </Button>
             </div>
           </div>
@@ -680,13 +680,13 @@ export function QuotationsPage() {
             <ThermalReceipt sale={convertedSale} settings={settings} />
             <div className="no-print flex justify-end gap-2">
               <Button variant="secondary" onClick={() => setConvertedSale(null)}>
-                <PackageCheck className="h-4 w-4" /> Close
+                <BadgeCheck className="h-4 w-4" /> Close
               </Button>
               <Button variant="secondary" onClick={() => window.print()}>
                 <Printer className="h-4 w-4" /> Print Receipt
               </Button>
               <Button onClick={() => downloadSaleInvoicePdf(convertedSale.id, convertedSale.invoiceNumber)}>
-                <FileDown className="h-4 w-4" /> Download PDF
+                <PageDown className="h-4 w-4" /> Download PDF
               </Button>
             </div>
           </div>

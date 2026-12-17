@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Plus, Edit2, Trash2 } from 'lucide-react';
+import { Plus, EditPencil, Trash } from 'iconoir-react';
 import { api, getErrorMessage } from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -117,10 +117,10 @@ export function CategoriesPage({ embedded = false }) {
                 setModalOpen(true);
               }}
             >
-              <Edit2 className="h-3.5 w-3.5" />
+              <EditPencil className="h-3.5 w-3.5" />
             </Button>
             <Button variant="ghost" size="sm" onClick={() => setDeleteTarget(r)}>
-              <Trash2 className="h-3.5 w-3.5" style={{ color: 'var(--color-danger)' }} />
+              <Trash className="h-3.5 w-3.5" style={{ color: 'var(--color-danger)' }} />
             </Button>
           </div>
         ),

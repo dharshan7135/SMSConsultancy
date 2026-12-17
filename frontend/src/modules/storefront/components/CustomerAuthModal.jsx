@@ -1,5 +1,14 @@
 import { useState } from 'react';
-import { Eye, EyeOff, AlertTriangle, ShieldCheck, User, Briefcase, PhoneCall, Sparkles } from 'lucide-react';
+import {
+  Eye,
+  EyeClosed,
+  WarningTriangle,
+  ShieldCheck,
+  User,
+  Suitcase,
+  PhoneIncome,
+  Sparks,
+} from 'iconoir-react';
 import { useLanguage } from '../../../contexts/LanguageContext';
 import { ADMIN_SUPPORT_CONTACTS, APP_DEFAULTS, DEMO_STAFF_ACCOUNTS } from '../../../config/constants';
 import { getLockoutState, getRemainingAttempts, MAX_LOGIN_ATTEMPTS } from '../../../utils/authLockout';
@@ -89,7 +98,7 @@ export function CustomerAuthModal({
             }}
             role="alert"
           >
-            <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" style={{ color: 'var(--color-warning)' }} />
+            <WarningTriangle className="h-4 w-4 shrink-0 mt-0.5" style={{ color: 'var(--color-warning)' }} />
             <div className="space-y-1 leading-relaxed">
               {warningMessage && (
                 <>
@@ -135,7 +144,7 @@ export function CustomerAuthModal({
               color: isStaffTab ? 'var(--color-active-fg)' : 'var(--color-ink-muted)',
             }}
           >
-            <Briefcase className="h-3.5 w-3.5" />
+            <Suitcase className="h-3.5 w-3.5" />
             {t('shop.staffOwnerTab')}
           </button>
         </div>
@@ -209,7 +218,7 @@ export function CustomerAuthModal({
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 cursor-pointer"
                     style={{ color: 'var(--color-ink-muted)' }}
                   >
-                    {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    {showPass ? <EyeClosed className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
               </div>
@@ -256,7 +265,7 @@ export function CustomerAuthModal({
                 >
                   <div>
                     <div className="font-semibold flex items-center gap-1">
-                      <Sparkles className="h-3.5 w-3.5" style={{ color: 'var(--color-accent-text)' }} />
+                      <Sparks className="h-3.5 w-3.5" style={{ color: 'var(--color-accent-text)' }} />
                       {lang === 'ta' ? 'மாதிரி வாடிக்கையாளர்' : 'Demo Customer'}
                     </div>
                     <div className="font-mono-num text-[11px] mt-0.5" style={{ color: 'var(--color-ink-muted)' }}>
@@ -339,7 +348,7 @@ export function CustomerAuthModal({
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 cursor-pointer"
                     style={{ color: 'var(--color-ink-muted)' }}
                   >
-                    {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    {showPass ? <EyeClosed className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
               </div>
@@ -371,7 +380,7 @@ export function CustomerAuthModal({
           <div className="flex flex-wrap gap-3 pt-0.5 font-mono-num font-bold" style={{ color: 'var(--color-ink)' }}>
             {ADMIN_SUPPORT_CONTACTS.map((c) => (
               <a key={c.phone} href={c.href} className="inline-flex items-center gap-1 hover:underline">
-                <PhoneCall className="h-3 w-3" /> {c.phone}
+                <PhoneIncome className="h-3 w-3" /> {c.phone}
               </a>
             ))}
           </div>

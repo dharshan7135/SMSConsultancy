@@ -1,6 +1,14 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Check, Delete, Lock, ShieldCheck, X, Eye, EyeOff } from 'lucide-react';
+import {
+  Check,
+  Erase,
+  Lock,
+  ShieldCheck,
+  Xmark,
+  Eye,
+  EyeClosed,
+} from 'iconoir-react';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useToast } from '../../../contexts/ToastContext';
 import { getErrorMessage } from '../../../services/api';
@@ -138,7 +146,7 @@ export function SecretOtpDialModal({ open, onClose }) {
           aria-label="Close secret lock"
           className="absolute right-4 top-4 p-1.5 rounded-lg text-white/60 hover:text-white hover:bg-white/10 cursor-pointer"
         >
-          <X className="h-4 w-4" />
+          <Xmark className="h-4 w-4" />
         </button>
 
         {phase !== 'staffLogin' ? (
@@ -262,7 +270,7 @@ export function SecretOtpDialModal({ open, onClose }) {
                 onClick={() => setCode((prev) => prev.slice(0, -1))}
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-white/15 text-slate-300 hover:bg-white/10 disabled:opacity-40 cursor-pointer"
               >
-                <Delete className="h-3.5 w-3.5" /> Backspace
+                <Erase className="h-3.5 w-3.5" /> Backspace
               </button>
             </div>
           </div>
@@ -329,7 +337,7 @@ export function SecretOtpDialModal({ open, onClose }) {
                     onClick={() => setShowPass((v) => !v)}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
                   >
-                    {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    {showPass ? <EyeClosed className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
               </div>

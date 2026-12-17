@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Save, Download, RotateCcw, Upload } from 'lucide-react';
+import { FloppyDisk, Download, Undo, Upload } from 'iconoir-react';
 import { api, getErrorMessage } from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 import { useLanguage } from '../../contexts/LanguageContext';
@@ -105,7 +105,7 @@ export function SettingsPage() {
               <input type="file" accept=".json" className="hidden" onChange={handleRestoreFile} />
             </label>
             <Button variant="danger" size="sm" onClick={() => setResetConfirmOpen(true)}>
-              <RotateCcw className="h-3.5 w-3.5" /> Reset Demo Data
+              <Undo className="h-3.5 w-3.5" /> Reset Demo Data
             </Button>
           </>
         }
@@ -199,7 +199,7 @@ export function SettingsPage() {
             </div>
           </div>
           <div className="pt-3 flex justify-end">
-            <Button type="submit" loading={saving}><Save className="h-4 w-4" /> Save Configuration</Button>
+            <Button type="submit" loading={saving}><FloppyDisk className="h-4 w-4" /> Save Configuration</Button>
           </div>
         </div>
       </form>

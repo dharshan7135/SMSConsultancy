@@ -1,6 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Plus, Upload, Download, Edit2, Trash2, Eye, Sparkles, LayoutGrid, List, ChevronLeft, ChevronRight } from 'lucide-react';
+import {
+  Plus,
+  Upload,
+  Download,
+  EditPencil,
+  Trash,
+  Eye,
+  Sparks,
+  ViewGrid,
+  List,
+  NavArrowLeft,
+  NavArrowRight,
+} from 'iconoir-react';
 import { api, getErrorMessage, DB_UPDATED_EVENT } from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -404,10 +416,10 @@ export function ProductsPage({ embedded = false }) {
           {hasPermission('products.write') && (
             <>
               <Button variant="ghost" size="sm" onClick={() => openEdit(r)} aria-label="Edit product">
-                <Edit2 className="h-3.5 w-3.5" />
+                <EditPencil className="h-3.5 w-3.5" />
               </Button>
               <Button variant="ghost" size="sm" onClick={() => setDeleteTarget(r)} aria-label="Delete product">
-                <Trash2 className="h-3.5 w-3.5" style={{ color: 'var(--color-danger)' }} />
+                <Trash className="h-3.5 w-3.5" style={{ color: 'var(--color-danger)' }} />
               </Button>
             </>
           )}
@@ -518,7 +530,7 @@ export function ProductsPage({ embedded = false }) {
               color: viewMode === 'grid' ? 'var(--color-active-fg)' : 'var(--color-ink-muted)',
             }}
           >
-            <LayoutGrid className="h-3.5 w-3.5" /> Grid
+            <ViewGrid className="h-3.5 w-3.5" /> Grid
           </button>
         </div>
       </div>
@@ -535,7 +547,7 @@ export function ProductsPage({ embedded = false }) {
               Clear Selection
             </Button>
             <Button size="sm" onClick={openBulkEditor}>
-              <Edit2 className="h-3.5 w-3.5" /> Bulk Edit Prices &amp; Min Stock
+              <EditPencil className="h-3.5 w-3.5" /> Bulk Edit Prices &amp; Min Stock
             </Button>
           </div>
         </div>
@@ -578,7 +590,7 @@ export function ProductsPage({ embedded = false }) {
                   </div>
                   {hasPermission('products.write') && (
                     <Button variant="secondary" size="sm" onClick={() => openEdit(p)}>
-                      <Edit2 className="h-3.5 w-3.5" /> Edit
+                      <EditPencil className="h-3.5 w-3.5" /> Edit
                     </Button>
                   )}
                 </div>
@@ -602,7 +614,7 @@ export function ProductsPage({ embedded = false }) {
                   disabled={filters.page <= 1}
                   onClick={() => setFilters((f) => ({ ...f, page: filters.page - 1 }))}
                 >
-                  <ChevronLeft className="h-3.5 w-3.5" /> Prev
+                  <NavArrowLeft className="h-3.5 w-3.5" /> Prev
                 </Button>
                 <Button
                   variant="secondary"
@@ -610,7 +622,7 @@ export function ProductsPage({ embedded = false }) {
                   disabled={filters.page >= meta.totalPages}
                   onClick={() => setFilters((f) => ({ ...f, page: filters.page + 1 }))}
                 >
-                  Next <ChevronRight className="h-3.5 w-3.5" />
+                  Next <NavArrowRight className="h-3.5 w-3.5" />
                 </Button>
               </div>
             </div>
@@ -667,7 +679,7 @@ export function ProductsPage({ embedded = false }) {
                 style={{ borderColor: 'var(--color-border-strong)' }}
               />
               <Button variant="secondary" size="sm" onClick={handleGenerateSku}>
-                <Sparkles className="h-3.5 w-3.5" /> Gen
+                <Sparks className="h-3.5 w-3.5" /> Gen
               </Button>
             </div>
           </div>

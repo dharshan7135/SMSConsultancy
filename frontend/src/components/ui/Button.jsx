@@ -1,4 +1,4 @@
-import { Loader2 } from 'lucide-react';
+import { RefreshCircle } from 'iconoir-react';
 
 export function Button({
   children,
@@ -57,7 +57,7 @@ export function Button({
       className={`inline-flex items-center justify-center rounded-lg border font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer hover:brightness-[0.97] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed ${sizes[size]} ${className}`}
       {...props}
     >
-      {loading && <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />}
+      {loading && <RefreshCircle className="h-3.5 w-3.5 animate-spin shrink-0" />}
       {children}
     </button>
   );

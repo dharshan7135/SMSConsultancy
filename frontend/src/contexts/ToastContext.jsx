@@ -1,5 +1,11 @@
 import { createContext, useContext, useState, useCallback, useMemo } from 'react';
-import { CheckCircle2, AlertCircle, AlertTriangle, Info, X } from 'lucide-react';
+import {
+  CheckCircle,
+  WarningCircle,
+  WarningTriangle,
+  InfoCircle,
+  Xmark,
+} from 'iconoir-react';
 
 const ToastContext = createContext(null);
 
@@ -57,13 +63,13 @@ export function ToastProvider({ children }) {
               }}
             >
               {isErr ? (
-                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" style={{ color: 'var(--color-danger)' }} />
+                <WarningCircle className="h-4 w-4 shrink-0 mt-0.5" style={{ color: 'var(--color-danger)' }} />
               ) : isWarn ? (
-                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" style={{ color: 'var(--color-warning)' }} />
+                <WarningTriangle className="h-4 w-4 shrink-0 mt-0.5" style={{ color: 'var(--color-warning)' }} />
               ) : isOk ? (
-                <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" style={{ color: 'var(--color-success)' }} />
+                <CheckCircle className="h-4 w-4 shrink-0 mt-0.5" style={{ color: 'var(--color-success)' }} />
               ) : (
-                <Info className="h-4 w-4 shrink-0 mt-0.5" style={{ color: 'var(--color-info)' }} />
+                <InfoCircle className="h-4 w-4 shrink-0 mt-0.5" style={{ color: 'var(--color-info)' }} />
               )}
               <span className="flex-1 leading-snug">{t.message}</span>
               <button
@@ -72,7 +78,7 @@ export function ToastProvider({ children }) {
                 className="text-xs opacity-60 hover:opacity-100 shrink-0"
                 aria-label="Dismiss notification"
               >
-                <X className="h-4 w-4" />
+                <Xmark className="h-4 w-4" />
               </button>
             </div>
           );

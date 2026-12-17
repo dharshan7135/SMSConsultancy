@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Plus, Eye, Edit2 } from 'lucide-react';
+import { Plus, Eye, EditPencil } from 'iconoir-react';
 import { api, getErrorMessage } from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -135,7 +135,7 @@ export function CustomersPage() {
                 setFormOpen(true);
               }}
             >
-              <Edit2 className="h-3.5 w-3.5" />
+              <EditPencil className="h-3.5 w-3.5" />
             </Button>
           )}
         </div>

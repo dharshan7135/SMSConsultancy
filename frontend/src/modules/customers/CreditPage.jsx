@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { IndianRupee, MessageCircle, Printer } from 'lucide-react';
+import { Coins, ChatBubble, Printer } from 'iconoir-react';
 import { api, getErrorMessage } from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -108,7 +108,7 @@ export function CreditPage() {
             rel="noreferrer"
           >
             <Button variant="ghost" size="sm" title="Send WhatsApp Reminder">
-              <MessageCircle className="h-3.5 w-3.5" />
+              <ChatBubble className="h-3.5 w-3.5" />
             </Button>
           </a>
           {hasPermission('credit.manage') && (
@@ -119,7 +119,7 @@ export function CreditPage() {
                 setPayForm({ amount: String(r.outstandingBalance), paymentMethod: 'UPI', notes: '' });
               }}
             >
-              <IndianRupee className="h-3.5 w-3.5" /> Collect
+              <Coins className="h-3.5 w-3.5" /> Collect
             </Button>
           )}
         </div>

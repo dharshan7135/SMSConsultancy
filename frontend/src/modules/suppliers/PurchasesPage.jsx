@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Plus, Check, PackageCheck, FileDown, XCircle, Kanban } from 'lucide-react';
+import {
+  Plus,
+  Check,
+  BadgeCheck,
+  PageDown,
+  XmarkCircle,
+  KanbanBoard,
+} from 'iconoir-react';
 import { api, getErrorMessage } from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -209,7 +216,7 @@ export function PurchasesPage() {
       render: (r) => (
         <div className="inline-flex items-center gap-1">
           <Button variant="ghost" size="sm" onClick={() => downloadPoPdf(r)} title="Download PO PDF">
-            <FileDown className="h-3.5 w-3.5" />
+            <PageDown className="h-3.5 w-3.5" />
           </Button>
           {r.status === 'DRAFT' && hasPermission('purchases.approve') && (
             <Button variant="secondary" size="sm" onClick={() => handleApprove(r.id)}>
@@ -218,12 +225,12 @@ export function PurchasesPage() {
           )}
           {['APPROVED', 'PARTIAL'].includes(r.status) && hasPermission('purchases.write') && (
             <Button size="sm" onClick={() => openReceiveModal(r)}>
-              <PackageCheck className="h-3.5 w-3.5" /> Receive
+              <BadgeCheck className="h-3.5 w-3.5" /> Receive
             </Button>
           )}
           {r.status === 'DRAFT' && hasPermission('purchases.approve') && (
             <Button variant="ghost" size="sm" onClick={() => handleCancel(r.id)} title="Cancel PO">
-              <XCircle className="h-3.5 w-3.5" style={{ color: 'var(--color-danger)' }} />
+              <XmarkCircle className="h-3.5 w-3.5" style={{ color: 'var(--color-danger)' }} />
             </Button>
           )}
         </div>
@@ -241,7 +248,7 @@ export function PurchasesPage() {
           <>
             <Link to="/suppliers?tab=board">
               <Button variant="secondary" size="sm">
-                <Kanban className="h-3.5 w-3.5" /> Order Tracking Board
+                <KanbanBoard className="h-3.5 w-3.5" /> Order Tracking Board
               </Button>
             </Link>
             {hasPermission('purchases.write') && (

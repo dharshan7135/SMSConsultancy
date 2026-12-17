@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  X,
+  Xmark,
   ShoppingBag,
-  Trash2,
-  Truck,
-  Store,
-  Banknote,
-  Building2,
-  CheckCircle2,
+  Trash,
+  DeliveryTruck,
+  Shop,
+  Cash,
+  Building,
+  CheckCircle,
   MapPin,
-  Sparkles,
-  PackageCheck,
-} from 'lucide-react';
+  Sparks,
+  BadgeCheck,
+} from 'iconoir-react';
 import { useLanguage } from '../../../contexts/LanguageContext';
 import { formatINR } from '../../../utils/formatters';
 import { getProductImageUrl } from '../../../utils/productImages';
@@ -130,7 +130,7 @@ export function CartDrawer({
               className="rounded-lg p-1.5 hover:bg-[var(--color-surface-hover)] cursor-pointer"
               style={{ color: 'var(--color-ink-muted)' }}
             >
-              <X className="h-4 w-4" />
+              <Xmark className="h-4 w-4" />
             </button>
           </div>
         </div>
@@ -142,7 +142,7 @@ export function CartDrawer({
               className="h-16 w-16 rounded-2xl flex items-center justify-center"
               style={{ backgroundColor: 'var(--color-success-soft)', color: 'var(--color-success)' }}
             >
-              <CheckCircle2 className="h-9 w-9" />
+              <CheckCircle className="h-9 w-9" />
             </div>
             <div className="space-y-1.5">
               <h3 className="font-display font-bold text-xl">{t('shop.orderSuccessTitle')}</h3>
@@ -176,7 +176,7 @@ export function CartDrawer({
                   onTrackOrder();
                 }}
               >
-                <PackageCheck className="h-4 w-4" /> {t('shop.trackOrder')}
+                <BadgeCheck className="h-4 w-4" /> {t('shop.trackOrder')}
               </Button>
               <Button
                 variant="secondary"
@@ -236,7 +236,7 @@ export function CartDrawer({
                   }}
                 >
                   <div className="flex items-center gap-2 text-xs font-semibold">
-                    <Truck
+                    <DeliveryTruck
                       className="h-4 w-4 shrink-0"
                       style={{
                         color:
@@ -306,7 +306,7 @@ export function CartDrawer({
                           className="p-1.5 rounded-md hover:bg-[var(--color-surface-hover)] cursor-pointer"
                           style={{ color: 'var(--color-ink-muted)' }}
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Trash className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     </div>
@@ -321,8 +321,8 @@ export function CartDrawer({
                 </div>
                 <div className="grid grid-cols-2 gap-2.5">
                   {[
-                    { id: 'DELIVERY', label: t('shop.delivery'), desc: t('shop.deliveryDesc'), Icon: Truck },
-                    { id: 'PICKUP', label: t('shop.pickup'), desc: t('shop.pickupDesc'), Icon: Store },
+                    { id: 'DELIVERY', label: t('shop.delivery'), desc: t('shop.deliveryDesc'), Icon: DeliveryTruck },
+                    { id: 'PICKUP', label: t('shop.pickup'), desc: t('shop.pickupDesc'), Icon: Shop },
                   ].map(({ id, label, desc, Icon }) => {
                     const active = fulfillmentType === id;
                     return (
@@ -433,8 +433,8 @@ export function CartDrawer({
                 </div>
                 <div className="grid grid-cols-2 gap-2.5">
                   {[
-                    { id: 'COD', label: t('shop.cod'), desc: t('shop.codDesc'), Icon: Banknote },
-                    { id: 'PAY_AT_STORE', label: t('shop.payAtStore'), desc: t('shop.payAtStoreDesc'), Icon: Building2 },
+                    { id: 'COD', label: t('shop.cod'), desc: t('shop.codDesc'), Icon: Cash },
+                    { id: 'PAY_AT_STORE', label: t('shop.payAtStore'), desc: t('shop.payAtStoreDesc'), Icon: Building },
                   ].map(({ id, label, desc, Icon }) => {
                     const active = paymentMethod === id;
                     return (
@@ -491,7 +491,7 @@ export function CartDrawer({
                   style={{ backgroundColor: 'var(--color-success-soft)', color: 'var(--color-success)' }}
                 >
                   <span className="inline-flex items-center gap-1.5">
-                    <Sparkles className="h-3.5 w-3.5" /> {t('shop.totalSavings')}
+                    <Sparks className="h-3.5 w-3.5" /> {t('shop.totalSavings')}
                   </span>
                   <span className="font-mono-num">{formatINR(cartSummary.totalSavings)}</span>
                 </div>

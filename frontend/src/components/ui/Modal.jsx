@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { X } from 'lucide-react';
+import { Xmark } from 'iconoir-react';
 
 export function Modal({ open, onClose, title, subtitle, children, size = 'md' }) {
   useEffect(() => {
@@ -56,7 +56,7 @@ export function Modal({ open, onClose, title, subtitle, children, size = 'md' })
             className="rounded-md p-1 hover:bg-[var(--color-surface-hover)] cursor-pointer shrink-0"
             style={{ color: 'var(--color-ink-muted)' }}
           >
-            <X className="h-4 w-4" />
+            <Xmark className="h-4 w-4" />
           </button>
         </div>
         <div className="overflow-y-auto p-5">{children}</div>

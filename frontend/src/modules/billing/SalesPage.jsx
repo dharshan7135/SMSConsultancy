@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Eye, FileDown, RotateCcw, Ban, Printer } from 'lucide-react';
+import {
+  Eye,
+  PageDown,
+  Undo,
+  Prohibition,
+  Printer,
+} from 'iconoir-react';
 import { api, getErrorMessage, DB_UPDATED_EVENT } from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -190,16 +196,16 @@ export function SalesPage({ embedded = false }) {
             <Eye className="h-3.5 w-3.5" />
           </Button>
           <Button variant="ghost" size="sm" onClick={() => downloadPdf(r)} title="Download PDF">
-            <FileDown className="h-3.5 w-3.5" />
+            <PageDown className="h-3.5 w-3.5" />
           </Button>
           {r.status !== 'CANCELLED' && r.status !== 'RETURNED' && hasPermission('sales.return') && (
             <Button variant="ghost" size="sm" onClick={() => openReturn(r.id)} title="Return / Refund">
-              <RotateCcw className="h-3.5 w-3.5" />
+              <Undo className="h-3.5 w-3.5" />
             </Button>
           )}
           {r.status === 'COMPLETED' && hasPermission('sales.cancel') && (
             <Button variant="ghost" size="sm" onClick={() => setCancelTarget(r)} title="Cancel Sale">
-              <Ban className="h-3.5 w-3.5" style={{ color: 'var(--color-danger)' }} />
+              <Prohibition className="h-3.5 w-3.5" style={{ color: 'var(--color-danger)' }} />
             </Button>
           )}
         </div>
@@ -308,7 +314,7 @@ export function SalesPage({ embedded = false }) {
             <div className="flex justify-between items-center pt-2">
               <div className="space-x-2">
                 <Button variant="secondary" size="sm" onClick={() => window.print()}><Printer className="h-3.5 w-3.5" /> Print</Button>
-                <Button size="sm" onClick={() => downloadPdf(detail)}><FileDown className="h-3.5 w-3.5" /> PDF</Button>
+                <Button size="sm" onClick={() => downloadPdf(detail)}><PageDown className="h-3.5 w-3.5" /> PDF</Button>
               </div>
               <div className="text-right font-mono-num text-sm font-bold">Total: {formatINR(detail.totalAmount)}</div>
             </div>

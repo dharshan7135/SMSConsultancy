@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { ChevronRight } from 'lucide-react';
+import { NavArrowRight } from 'iconoir-react';
 
 export function PageHeader({ breadcrumbs = [], title, subtitle, actions }) {
   const navigate = useNavigate();
@@ -10,7 +10,7 @@ export function PageHeader({ breadcrumbs = [], title, subtitle, actions }) {
           <nav className="mb-1 flex flex-wrap items-center gap-1 text-xs" style={{ color: 'var(--color-ink-muted)' }}>
             {breadcrumbs.map((b, idx) => (
               <span key={b.label} className="inline-flex items-center gap-1 whitespace-nowrap">
-                {idx > 0 && <ChevronRight className="h-3 w-3 opacity-60" />}
+                {idx > 0 && <NavArrowRight className="h-3 w-3 opacity-60" />}
                 {idx < breadcrumbs.length - 1 ? (
                   b.to ? (
                     <Link to={b.to} className="hover:underline cursor-pointer">

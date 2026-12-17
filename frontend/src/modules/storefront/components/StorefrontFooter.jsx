@@ -1,5 +1,11 @@
 import { Link } from 'react-router-dom';
-import { MapPin, Phone, Clock, PhoneCall, ArrowRight } from 'lucide-react';
+import {
+  MapPin,
+  Phone,
+  Clock,
+  PhoneIncome,
+  ArrowRight,
+} from 'iconoir-react';
 import { useLanguage } from '../../../contexts/LanguageContext';
 import { formatINR } from '../../../utils/formatters';
 
@@ -78,7 +84,7 @@ export function StorefrontFooter({ store, freeThreshold, storePhoneClean, onOpen
               className="inline-flex items-center gap-1 font-semibold hover:underline"
               style={{ color: 'var(--color-success)' }}
             >
-              <PhoneCall className="h-3 w-3" /> {t('shop.whatsappDesk')}
+              <PhoneIncome className="h-3 w-3" /> {t('shop.whatsappDesk')}
             </a>
             <Link to="/" className="inline-flex items-center gap-1 hover:underline" style={{ color: 'var(--color-ink-muted)' }}>
               {t('shop.staffErp')} <ArrowRight className="h-3 w-3" />

@@ -3,18 +3,18 @@ import { Link } from 'react-router-dom';
 import {
   Search,
   MapPin,
-  Box,
-  Layers,
-  AlertTriangle,
-  Move3d,
-  LayoutGrid,
-  Edit2,
-  ExternalLink,
-  X,
-  CheckCircle2,
+  BoxIso,
+  Cube,
+  WarningTriangle,
+  Box3dCenter,
+  ViewGrid,
+  EditPencil,
+  OpenNewWindow,
+  Xmark,
+  CheckCircle,
   ArrowRight,
   Plus,
-} from 'lucide-react';
+} from 'iconoir-react';
 import { api, getErrorMessage, DB_UPDATED_EVENT } from '../../../services/api';
 import { useToast } from '../../../contexts/ToastContext';
 import { useAuth } from '../../../contexts/AuthContext';
@@ -268,7 +268,7 @@ export function RackMapPage({ initialSearch = '' }) {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="erp-card p-3.5">
           <div className="text-xs flex items-center gap-1.5" style={{ color: 'var(--color-ink-muted)' }}>
-            <Layers className="h-3.5 w-3.5" /> Active Store Racks
+            <Cube className="h-3.5 w-3.5" /> Active Store Racks
           </div>
           <div className="font-mono-num text-xl font-bold mt-1">
             {model.stats.activeRacksCount}{' '}
@@ -296,7 +296,7 @@ export function RackMapPage({ initialSearch = '' }) {
 
         <div className="erp-card p-3.5">
           <div className="text-xs flex items-center gap-1.5" style={{ color: 'var(--color-ink-muted)' }}>
-            <Box className="h-3.5 w-3.5" /> Total Units in Racks
+            <BoxIso className="h-3.5 w-3.5" /> Total Units in Racks
           </div>
           <div className="font-mono-num text-xl font-bold mt-1">{model.stats.totalUnitsInRacks}</div>
         </div>
@@ -307,7 +307,7 @@ export function RackMapPage({ initialSearch = '' }) {
           className="erp-card p-3.5 text-left transition-colors hover:border-[var(--color-border-strong)] cursor-pointer"
         >
           <div className="text-xs flex items-center gap-1.5" style={{ color: 'var(--color-ink-muted)' }}>
-            <AlertTriangle className="h-3.5 w-3.5" style={{ color: 'var(--color-warning)' }} /> Stock Alerts
+            <WarningTriangle className="h-3.5 w-3.5" style={{ color: 'var(--color-warning)' }} /> Stock Alerts
           </div>
           <div className="font-mono-num text-xl font-bold mt-1" style={{ color: 'var(--color-warning)' }}>
             {model.stats.alertProductsCount}{' '}
@@ -355,7 +355,7 @@ export function RackMapPage({ initialSearch = '' }) {
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded hover:bg-[var(--color-surface-hover)] cursor-pointer"
                 aria-label="Clear locator"
               >
-                <X className="h-3.5 w-3.5" style={{ color: 'var(--color-ink-muted)' }} />
+                <Xmark className="h-3.5 w-3.5" style={{ color: 'var(--color-ink-muted)' }} />
               </button>
             )}
 
@@ -451,7 +451,7 @@ export function RackMapPage({ initialSearch = '' }) {
                 color: viewType === '2d' ? 'var(--color-active-fg)' : 'var(--color-ink-muted)',
               }}
             >
-              <LayoutGrid className="h-3.5 w-3.5" /> 2D Minimap
+              <ViewGrid className="h-3.5 w-3.5" /> 2D Minimap
             </button>
             <button
               type="button"
@@ -462,7 +462,7 @@ export function RackMapPage({ initialSearch = '' }) {
                 color: viewType === '3d' ? 'var(--color-active-fg)' : 'var(--color-ink-muted)',
               }}
             >
-              <Move3d className="h-3.5 w-3.5" /> 3D View
+              <Box3dCenter className="h-3.5 w-3.5" /> 3D View
             </button>
           </div>
         </div>
@@ -508,7 +508,7 @@ export function RackMapPage({ initialSearch = '' }) {
                 Located: <strong>{productName(locatedProduct)}</strong> → {locatedProduct.rackInfo.positionText}
               </span>
               <button type="button" onClick={clearLocated} className="cursor-pointer hover:opacity-75" aria-label="Clear located product">
-                <X className="h-3.5 w-3.5" />
+                <Xmark className="h-3.5 w-3.5" />
               </button>
             </div>
           )}
@@ -696,7 +696,7 @@ export function RackMapPage({ initialSearch = '' }) {
                                   className="p-1 rounded hover:bg-[var(--color-surface)]"
                                   title="Open product detail"
                                 >
-                                  <ExternalLink className="h-3 w-3" />
+                                  <OpenNewWindow className="h-3 w-3" />
                                 </Link>
                                 {hasPermission('products.write') && (
                                   <button
@@ -711,7 +711,7 @@ export function RackMapPage({ initialSearch = '' }) {
                                       borderColor: 'var(--color-border-strong)',
                                     }}
                                   >
-                                    <Edit2 className="h-2.5 w-2.5" /> Move
+                                    <EditPencil className="h-2.5 w-2.5" /> Move
                                   </button>
                                 )}
                               </div>
@@ -747,7 +747,7 @@ export function RackMapPage({ initialSearch = '' }) {
 
               {filteredUnassigned.length === 0 ? (
                 <div className="p-6 text-center text-xs" style={{ color: 'var(--color-ink-muted)' }}>
-                  <CheckCircle2 className="h-6 w-6 mx-auto mb-1.5" style={{ color: 'var(--color-success)' }} />
+                  <CheckCircle className="h-6 w-6 mx-auto mb-1.5" style={{ color: 'var(--color-success)' }} />
                   All matching products are assigned to racks!
                 </div>
               ) : (
@@ -793,7 +793,7 @@ export function RackMapPage({ initialSearch = '' }) {
                               onClick={() => openEditPosition(p, suggested)}
                               aria-label={`Assign rack for ${p.name}`}
                             >
-                              <Edit2 className="h-3 w-3" />
+                              <EditPencil className="h-3 w-3" />
                             </Button>
                           </div>
                         )}

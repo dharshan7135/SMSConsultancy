@@ -1,14 +1,14 @@
 import {
-  Sparkles,
-  PhoneCall,
-  Truck,
-  Store,
+  Sparks,
+  PhoneIncome,
+  DeliveryTruck,
+  Shop,
   ShieldCheck,
   ArrowDownRight,
-  Tag,
+  Label,
   Plus,
   Minus,
-} from 'lucide-react';
+} from 'iconoir-react';
 import { useLanguage } from '../../../contexts/LanguageContext';
 import { formatINR } from '../../../utils/formatters';
 import { getProductImageUrl } from '../../../utils/productImages';
@@ -33,20 +33,41 @@ export function StorefrontHero({
 
   return (
     <section className="space-y-4">
-      {/* Main Dark Blue & Yellow Sapling Editorial Hero */}
-      <div className="erp-card-dark relative overflow-hidden p-5 sm:p-6 lg:p-7">
+      {/* Main Editorial Hero with video background */}
+      <div
+        className="erp-card-dark relative overflow-hidden p-5 sm:p-6 lg:p-7"
+        style={{ backgroundColor: '#14203C' }}
+      >
+        <video
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="metadata"
+          aria-hidden="true"
+        >
+          <source src="/StoreFront_Hero.mp4" type="video/mp4" />
+        </video>
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(90deg, rgba(20,32,60,0.82) 0%, rgba(20,32,60,0.68) 45%, rgba(20,32,60,0.52) 100%)',
+          }}
+        />
         <div
           className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full opacity-15 blur-3xl"
           style={{ backgroundColor: '#FFFFFF' }}
         />
-        <div className="relative grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
+        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
           <div className="lg:col-span-7 space-y-4">
             <div className="flex flex-wrap items-center gap-2">
               <span
                 className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wider"
                 style={{ backgroundColor: '#FFFFFF', color: '#171717' }}
               >
-                <Sparkles className="h-3 w-3" /> {t('shop.badge')}
+                <Sparks className="h-3 w-3" /> {t('shop.badge')}
               </span>
               <span
                 className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium border"
@@ -90,7 +111,7 @@ export function StorefrontHero({
                     color: 'var(--color-charcoal-ink)',
                   }}
                 >
-                  <Tag className="h-4 w-4" style={{ color: '#FFFFFF' }} />
+                  <Label className="h-4 w-4" style={{ color: '#FFFFFF' }} />
                   {t('shop.dealsOnly')} ({topDeals.length}+)
                 </button>
               )}
@@ -101,7 +122,7 @@ export function StorefrontHero({
                 className="inline-flex items-center gap-1.5 text-xs font-semibold hover:underline px-2 py-1"
                 style={{ color: '#E4E1D0' }}
               >
-                <PhoneCall className="h-3.5 w-3.5" /> {t('shop.whatsappDesk')}
+                <PhoneIncome className="h-3.5 w-3.5" /> {t('shop.whatsappDesk')}
               </a>
             </div>
           </div>
@@ -116,7 +137,7 @@ export function StorefrontHero({
               }}
             >
               <div className="flex items-center justify-between mb-2">
-                <Truck className="h-4 w-4" style={{ color: '#E4E1D0' }} />
+                <DeliveryTruck className="h-4 w-4" style={{ color: '#E4E1D0' }} />
                 <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--color-charcoal-muted)' }}>
                   {lang === 'ta' ? 'டெலிவரி' : 'Delivery'}
                 </span>
@@ -135,7 +156,7 @@ export function StorefrontHero({
               }}
             >
               <div className="flex items-center justify-between mb-2">
-                <Store className="h-4 w-4" style={{ color: '#E4E1D0' }} />
+                <Shop className="h-4 w-4" style={{ color: '#E4E1D0' }} />
                 <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--color-charcoal-muted)' }}>
                   {lang === 'ta' ? 'பிக்கப்' : 'Pickup'}
                 </span>
@@ -197,7 +218,7 @@ export function StorefrontHero({
                   className="inline-flex items-center justify-center h-6 w-6 rounded-md"
                   style={{ backgroundColor: 'var(--color-accent)', color: 'var(--color-accent-ink)' }}
                 >
-                  <Tag className="h-3.5 w-3.5" />
+                  <Label className="h-3.5 w-3.5" />
                 </span>
                 <h2 className="font-display font-bold text-base sm:text-lg">{t('shop.topDealsTitle')}</h2>
               </div>

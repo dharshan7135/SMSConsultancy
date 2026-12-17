@@ -1,4 +1,4 @@
-import { Plus, Minus } from 'lucide-react';
+import { Plus, Minus } from 'iconoir-react';
 
 export function QuantityStepper({ quantity, maxStock, onChange, size = 'md' }) {
   const isCompact = size === 'sm';

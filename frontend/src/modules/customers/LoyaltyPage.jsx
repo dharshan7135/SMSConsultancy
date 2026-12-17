@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Award, PlusCircle } from 'lucide-react';
+import { Medal, PlusCircle } from 'iconoir-react';
 import { api, getErrorMessage } from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -138,7 +138,7 @@ export function LoyaltyPage() {
 
         <div className="xl:col-span-5 erp-card p-4">
           <h2 className="text-sm font-semibold mb-3 flex items-center gap-2">
-            <Award className="h-4 w-4" style={{ color: 'var(--color-accent-text)' }} /> Recent Loyalty Activity
+            <Medal className="h-4 w-4" style={{ color: 'var(--color-accent-text)' }} /> Recent Loyalty Activity
           </h2>
           <div className="divide-y text-xs max-h-[500px] overflow-y-auto" style={{ borderColor: 'var(--color-border)' }}>
             {(data?.recentTransactions || []).map((t) => (

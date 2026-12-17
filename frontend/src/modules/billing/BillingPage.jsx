@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ScanBarcode, ShoppingBag, ReceiptText } from 'lucide-react';
+import { ScanBarcode, ShoppingBag, MultiplePages } from 'iconoir-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { api } from '../../services/api';
@@ -18,7 +18,7 @@ export function BillingPage() {
   const availableTabs = [
     hasPermission('pos.access') && { id: 'offline', label: t('billing.tabs.offline'), icon: ScanBarcode },
     hasPermission('orders.view') && { id: 'online', label: t('billing.tabs.online'), icon: ShoppingBag, badge: pendingOnlineCount },
-    hasPermission('sales.view') && { id: 'invoices', label: t('billing.tabs.invoices'), icon: ReceiptText },
+    hasPermission('sales.view') && { id: 'invoices', label: t('billing.tabs.invoices'), icon: MultiplePages },
   ].filter(Boolean);
 
   const requested = searchParams.get('tab');

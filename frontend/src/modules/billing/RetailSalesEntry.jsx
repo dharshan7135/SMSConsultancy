@@ -4,18 +4,18 @@ import {
   Plus,
   Eye,
   Search,
-  RotateCcw,
-  Save,
-  X,
+  Undo,
+  FloppyDisk,
+  Xmark,
   Printer,
-  FileDown,
+  PageDown,
   Camera,
-  CheckCircle2,
-  PackageCheck,
-  Volume2,
-  VolumeX,
+  CheckCircle,
+  BadgeCheck,
+  SoundHigh,
+  SoundOff,
   MapPin,
-} from 'lucide-react';
+} from 'iconoir-react';
 import { api, getErrorMessage, DB_UPDATED_EVENT } from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 import { useLanguage } from '../../contexts/LanguageContext';
@@ -536,7 +536,7 @@ export function RetailSalesEntry({ onViewBills }) {
               }}
               title="Toggle Voice Assistant for Rack Location"
             >
-              {voiceEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+              {voiceEnabled ? <SoundHigh className="h-3.5 w-3.5" /> : <SoundOff className="h-3.5 w-3.5" />}
               <span>{voiceEnabled ? 'Voice ON' : 'Voice OFF'}</span>
             </button>
             <button
@@ -597,7 +597,7 @@ export function RetailSalesEntry({ onViewBills }) {
           }}
         >
           <div className="flex items-center gap-2 min-w-0">
-            <Volume2 className="h-4 w-4 shrink-0" style={{ color: 'var(--color-accent-text)' }} />
+            <SoundHigh className="h-4 w-4 shrink-0" style={{ color: 'var(--color-accent-text)' }} />
             <span className="font-medium truncate">{lastVoiceText}</span>
           </div>
           {focusedProduct && (
@@ -1009,7 +1009,7 @@ export function RetailSalesEntry({ onViewBills }) {
                         title="Clear row"
                         className="p-1 rounded hover:bg-[var(--color-danger-soft)] cursor-pointer text-[var(--color-ink-muted)] hover:text-[var(--color-danger)]"
                       >
-                        <X className="h-3.5 w-3.5" />
+                        <Xmark className="h-3.5 w-3.5" />
                       </button>
                     </td>
                   </tr>
@@ -1090,7 +1090,7 @@ export function RetailSalesEntry({ onViewBills }) {
                           title="Announce rack location"
                           className="cursor-pointer hover:opacity-75"
                         >
-                          <Volume2 className="h-3.5 w-3.5" />
+                          <SoundHigh className="h-3.5 w-3.5" />
                         </button>
                       )}
                     </div>
@@ -1270,7 +1270,7 @@ export function RetailSalesEntry({ onViewBills }) {
 
               <div className="flex items-center gap-2">
                 <Button variant="secondary" size="sm" onClick={handleClearBill}>
-                  <RotateCcw className="h-3.5 w-3.5" />
+                  <Undo className="h-3.5 w-3.5" />
                   Clear
                 </Button>
                 <Button variant="secondary" size="sm" loading={submitting} onClick={() => handleSaveBill(true)}>
@@ -1278,7 +1278,7 @@ export function RetailSalesEntry({ onViewBills }) {
                   Save &amp; Print
                 </Button>
                 <Button variant="primary" size="sm" loading={submitting} onClick={() => handleSaveBill(false)}>
-                  <Save className="h-3.5 w-3.5" />
+                  <FloppyDisk className="h-3.5 w-3.5" />
                   Save
                 </Button>
               </div>
@@ -1457,7 +1457,7 @@ export function RetailSalesEntry({ onViewBills }) {
         {completedSale && (
           <div className="space-y-4">
             <div className="no-print flex items-center gap-3 p-3 rounded-lg" style={{ backgroundColor: 'var(--color-success-soft)' }}>
-              <CheckCircle2 className="h-5 w-5 shrink-0" style={{ color: 'var(--color-success)' }} />
+              <CheckCircle className="h-5 w-5 shrink-0" style={{ color: 'var(--color-success)' }} />
               <div className="text-xs">
                 <div className="font-bold">Bill {completedSale.invoiceNumber} Saved</div>
                 <div style={{ color: 'var(--color-ink-muted)' }}>
@@ -1470,7 +1470,7 @@ export function RetailSalesEntry({ onViewBills }) {
 
             <div className="no-print flex flex-wrap justify-end gap-2">
               <Button variant="secondary" onClick={() => setCompletedSale(null)}>
-                <PackageCheck className="h-4 w-4" />
+                <BadgeCheck className="h-4 w-4" />
                 Next Bill
               </Button>
               <Button variant="secondary" onClick={() => window.print()}>
@@ -1481,7 +1481,7 @@ export function RetailSalesEntry({ onViewBills }) {
                 variant="primary"
                 onClick={() => handleDownloadPdf(completedSale)}
               >
-                <FileDown className="h-4 w-4" />
+                <PageDown className="h-4 w-4" />
                 Download PDF
               </Button>
             </div>

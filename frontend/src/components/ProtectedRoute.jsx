@@ -1,5 +1,5 @@
 import { Navigate, Link } from 'react-router-dom';
-import { ShieldAlert, ArrowLeft } from 'lucide-react';
+import { ShieldAlert, ArrowLeft } from 'iconoir-react';
 import { useAuth } from '../contexts/AuthContext';
 import { getStaffHomeRoute } from '../config/constants';
 import { Button } from './ui/Button';

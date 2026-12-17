@@ -1,5 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Truck, CheckCircle2, XCircle, Eye, FileDown, Printer, ReceiptText } from 'lucide-react';
+import {
+  DeliveryTruck,
+  CheckCircle,
+  XmarkCircle,
+  Eye,
+  PageDown,
+  Printer,
+  MultiplePages,
+} from 'iconoir-react';
 import { api, getErrorMessage, DB_UPDATED_EVENT } from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -118,7 +126,7 @@ export function OnlineOrdersPage({ embedded = false }) {
               onClick={() => downloadInvoicePdf(r.sale)}
               title={`Download Invoice ${r.sale.invoiceNumber}`}
             >
-              <FileDown className="h-3.5 w-3.5" />
+              <PageDown className="h-3.5 w-3.5" />
             </Button>
           )}
           <Button
@@ -247,7 +255,7 @@ export function OnlineOrdersPage({ embedded = false }) {
                     <Printer className="h-3.5 w-3.5" /> {t('billing.printBill')}
                   </Button>
                   <Button size="sm" onClick={() => downloadInvoicePdf(selected.sale)}>
-                    <FileDown className="h-3.5 w-3.5" /> {t('billing.downloadInvoicePdf')}
+                    <PageDown className="h-3.5 w-3.5" /> {t('billing.downloadInvoicePdf')}
                   </Button>
                 </div>
               </div>
@@ -258,10 +266,10 @@ export function OnlineOrdersPage({ embedded = false }) {
                 {selected.status === 'PENDING' && (
                   <>
                     <Button variant="secondary" size="sm" loading={updating} onClick={() => changeStatus(selected.id, 'CONFIRMED')}>
-                      <CheckCircle2 className="h-3.5 w-3.5" /> {t('billing.acceptAndReserve')}
+                      <CheckCircle className="h-3.5 w-3.5" /> {t('billing.acceptAndReserve')}
                     </Button>
                     <Button size="sm" loading={updating} onClick={() => changeStatus(selected.id, 'DELIVERED')}>
-                      <ReceiptText className="h-3.5 w-3.5" /> {t('billing.generateBillAndDeduct')}
+                      <MultiplePages className="h-3.5 w-3.5" /> {t('billing.generateBillAndDeduct')}
                     </Button>
                   </>
                 )}
@@ -277,7 +285,7 @@ export function OnlineOrdersPage({ embedded = false }) {
                 )}
                 {selected.status === 'PREPARING' && selected.fulfillmentType === 'DELIVERY' && (
                   <Button size="sm" loading={updating} onClick={() => changeStatus(selected.id, 'OUT_FOR_DELIVERY', deliveryForm)}>
-                    <Truck className="h-3.5 w-3.5" /> {t('billing.dispatchDelivery')}
+                    <DeliveryTruck className="h-3.5 w-3.5" /> {t('billing.dispatchDelivery')}
                   </Button>
                 )}
                 {['CONFIRMED', 'PREPARING', 'READY_FOR_PICKUP', 'OUT_FOR_DELIVERY'].includes(selected.status) && (
@@ -291,7 +299,7 @@ export function OnlineOrdersPage({ embedded = false }) {
                   loading={updating}
                   onClick={() => changeStatus(selected.id, 'CANCELLED', { cancellationReason: 'Rejected/Cancelled by store' })}
                 >
-                  <XCircle className="h-3.5 w-3.5" /> {t('billing.cancelOrder')}
+                  <XmarkCircle className="h-3.5 w-3.5" /> {t('billing.cancelOrder')}
                 </Button>
               </div>
             )}

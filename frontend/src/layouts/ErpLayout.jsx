@@ -1,38 +1,38 @@
 import { useState, useEffect, useRef } from 'react';
 import { NavLink, Outlet, useNavigate, Link } from 'react-router-dom';
 import {
-  LayoutDashboard,
+  DashboardSpeed,
   ScanBarcode,
   Package,
-  Boxes,
-  Tags,
-  ClockAlert,
-  ClipboardList,
-  Truck,
-  Users,
-  Award,
-  BookOpenCheck,
+  Packages,
+  Label,
+  Alarm,
+  TaskList,
+  DeliveryTruck,
+  Group,
+  Medal,
+  JournalPage,
   ShoppingBag,
-  ReceiptText,
-  FileSpreadsheet,
-  BarChart3,
-  UserCog,
+  MultiplePages,
+  Reports,
+  StatsReport,
+  SettingsProfiles,
   Settings,
   Search,
   Bell,
   Plus,
   Menu,
-  X,
-  PanelLeftClose,
-  PanelLeftOpen,
+  Xmark,
+  SidebarCollapse,
+  SidebarExpand,
   LogOut,
-  KeyRound,
-  Store,
-  RefreshCw,
-  Keyboard,
-  Sun,
-  Moon,
-} from 'lucide-react';
+  Key,
+  Shop,
+  Refresh,
+  ShortcutSquare,
+  SunLight,
+  HalfMoon,
+} from 'iconoir-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -49,13 +49,13 @@ const NAV_GROUPS = [
     id: 'core',
     titleKey: 'nav.groups.operations',
     items: [
-      { to: '/dashboard', labelKey: 'nav.dashboard', icon: LayoutDashboard, perm: 'dashboard.view' },
-      { to: '/inventory', labelKey: 'nav.stockInventory', icon: Boxes, perm: 'inventory.view' },
-      { to: '/suppliers', labelKey: 'nav.supplierMgmt', icon: Truck, perm: 'suppliers.view' },
-      { to: '/billing', labelKey: 'nav.billing', icon: ReceiptText, perm: 'pos.access' },
-      { to: '/retail-sales', labelKey: 'nav.retailSales', icon: FileSpreadsheet, perm: 'pos.access' },
-      { to: '/quotations', labelKey: 'nav.quotations', icon: ClipboardList, perm: 'pos.access' },
-      { to: '/employees', labelKey: 'nav.employees', icon: UserCog, perm: 'employees.view' },
+      { to: '/dashboard', labelKey: 'nav.dashboard', icon: DashboardSpeed, perm: 'dashboard.view' },
+      { to: '/inventory', labelKey: 'nav.stockInventory', icon: Packages, perm: 'inventory.view' },
+      { to: '/suppliers', labelKey: 'nav.supplierMgmt', icon: DeliveryTruck, perm: 'suppliers.view' },
+      { to: '/billing', labelKey: 'nav.billing', icon: MultiplePages, perm: 'pos.access' },
+      { to: '/retail-sales', labelKey: 'nav.retailSales', icon: Reports, perm: 'pos.access' },
+      { to: '/quotations', labelKey: 'nav.quotations', icon: TaskList, perm: 'pos.access' },
+      { to: '/employees', labelKey: 'nav.employees', icon: SettingsProfiles, perm: 'employees.view' },
       { to: '/notifications', labelKey: 'nav.notifications', icon: Bell, perm: 'dashboard.view', showUnreadBadge: true },
     ],
   },
@@ -285,7 +285,7 @@ export function ErpLayout() {
               className="p-1 rounded-md hover:bg-[var(--color-surface-hover)] cursor-pointer"
               aria-label="Close navigation"
             >
-              <X className="h-4 w-4" />
+              <Xmark className="h-4 w-4" />
             </button>
           ) : (
             <button
@@ -295,7 +295,7 @@ export function ErpLayout() {
               style={{ color: 'var(--color-ink-muted)' }}
               aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             >
-              {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+              {collapsed ? <SidebarExpand className="h-4 w-4" /> : <SidebarCollapse className="h-4 w-4" />}
             </button>
           )}
         </div>
@@ -369,7 +369,7 @@ export function ErpLayout() {
             className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-semibold whitespace-nowrap transition-colors hover:brightness-95"
             style={{ backgroundColor: 'var(--color-active-bg)', color: 'var(--color-active-fg)' }}
           >
-            <Store className="h-4 w-4 shrink-0" />
+            <Shop className="h-4 w-4 shrink-0" />
             {expanded && <span>{t('nav.storefront')}</span>}
           </Link>
         </div>
@@ -556,7 +556,7 @@ export function ErpLayout() {
             </span>
 
             <Button size="sm" variant="secondary" onClick={toggleTheme} aria-label="Toggle Light/Dark theme">
-              {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+              {theme === 'dark' ? <SunLight className="h-3.5 w-3.5" /> : <HalfMoon className="h-3.5 w-3.5" />}
               <span className="hidden sm:inline">{theme === 'dark' ? 'Light' : 'Dark'}</span>
             </Button>
 
@@ -604,7 +604,7 @@ export function ErpLayout() {
                         className="text-xs inline-flex items-center gap-1 hover:underline cursor-pointer font-semibold"
                         style={{ color: 'var(--color-accent-text)' }}
                       >
-                        <RefreshCw className={`h-3 w-3 ${scanningAlerts ? 'animate-spin' : ''}`} /> Scan
+                        <Refresh className={`h-3 w-3 ${scanningAlerts ? 'animate-spin' : ''}`} /> Scan
                       </button>
                       {unreadCount > 0 && (
                         <button
@@ -721,7 +721,7 @@ export function ErpLayout() {
                       onClick={() => { setProfileOpen(false); navigate('/customers'); }}
                       className="w-full flex items-center gap-2 px-3 py-2 text-xs hover:bg-[var(--color-surface-hover)] cursor-pointer"
                     >
-                      <Users className="h-3.5 w-3.5" /> {t('nav.customers')}
+                      <Group className="h-3.5 w-3.5" /> {t('nav.customers')}
                     </button>
                   )}
                   {hasPermission('customers.view') && (
@@ -730,7 +730,7 @@ export function ErpLayout() {
                       onClick={() => { setProfileOpen(false); navigate('/credit'); }}
                       className="w-full flex items-center gap-2 px-3 py-2 text-xs hover:bg-[var(--color-surface-hover)] cursor-pointer"
                     >
-                      <BookOpenCheck className="h-3.5 w-3.5" /> {t('nav.credit')}
+                      <JournalPage className="h-3.5 w-3.5" /> {t('nav.credit')}
                     </button>
                   )}
                   {hasPermission('reports.view') && (
@@ -739,7 +739,7 @@ export function ErpLayout() {
                       onClick={() => { setProfileOpen(false); navigate('/analytics'); }}
                       className="w-full flex items-center gap-2 px-3 py-2 text-xs hover:bg-[var(--color-surface-hover)] cursor-pointer"
                     >
-                      <BarChart3 className="h-3.5 w-3.5" /> {t('nav.analytics')}
+                      <StatsReport className="h-3.5 w-3.5" /> {t('nav.analytics')}
                     </button>
                   )}
                   {hasPermission('employees.view') && (
@@ -748,7 +748,7 @@ export function ErpLayout() {
                       onClick={() => { setProfileOpen(false); navigate('/employees'); }}
                       className="w-full flex items-center gap-2 px-3 py-2 text-xs hover:bg-[var(--color-surface-hover)] cursor-pointer"
                     >
-                      <UserCog className="h-3.5 w-3.5" /> {t('nav.employees')}
+                      <SettingsProfiles className="h-3.5 w-3.5" /> {t('nav.employees')}
                     </button>
                   )}
                   {hasPermission('settings.manage') && (
@@ -765,7 +765,7 @@ export function ErpLayout() {
                     onClick={() => { setProfileOpen(false); setPwModalOpen(true); }}
                     className="w-full flex items-center gap-2 px-3 py-2 text-xs hover:bg-[var(--color-surface-hover)] cursor-pointer"
                   >
-                    <KeyRound className="h-3.5 w-3.5" /> {t('nav.changePassword')}
+                    <Key className="h-3.5 w-3.5" /> {t('nav.changePassword')}
                   </button>
                   <button
                     type="button"
@@ -803,7 +803,7 @@ export function ErpLayout() {
             className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold"
             style={({ isActive }) => ({ color: isActive ? 'var(--color-ink)' : 'var(--color-ink-muted)' })}
           >
-            <LayoutDashboard className="h-4 w-4" />
+            <DashboardSpeed className="h-4 w-4" />
             <span className="truncate max-w-[72px]">{t('nav.dashboard')}</span>
           </NavLink>
         )}
@@ -813,7 +813,7 @@ export function ErpLayout() {
             className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold"
             style={({ isActive }) => ({ color: isActive ? 'var(--color-ink)' : 'var(--color-ink-muted)' })}
           >
-            <Boxes className="h-4 w-4" />
+            <Packages className="h-4 w-4" />
             <span className="truncate max-w-[72px]">{t('nav.stockInventory')}</span>
           </NavLink>
         )}
@@ -823,7 +823,7 @@ export function ErpLayout() {
             className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold"
             style={({ isActive }) => ({ color: isActive ? 'var(--color-ink)' : 'var(--color-ink-muted)' })}
           >
-            <Truck className="h-4 w-4" />
+            <DeliveryTruck className="h-4 w-4" />
             <span className="truncate max-w-[72px]">{t('nav.supplierMgmt')}</span>
           </NavLink>
         )}
@@ -833,7 +833,7 @@ export function ErpLayout() {
             className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold"
             style={({ isActive }) => ({ color: isActive ? 'var(--color-accent-text)' : 'var(--color-ink-muted)' })}
           >
-            <ReceiptText className="h-4 w-4" />
+            <MultiplePages className="h-4 w-4" />
             <span className="truncate max-w-[72px]">{t('nav.billing')}</span>
           </NavLink>
         )}

@@ -1,4 +1,4 @@
-import { AlertCircle, ChevronLeft, ChevronRight, Inbox } from 'lucide-react';
+import { WarningCircle, NavArrowLeft, NavArrowRight, Archive } from 'iconoir-react';
 import { Button } from './Button';
 
 export function DataTable({
@@ -32,7 +32,7 @@ export function DataTable({
   if (error) {
     return (
       <div className="erp-card p-8 text-center">
-        <AlertCircle className="h-8 w-8 mx-auto mb-2" style={{ color: 'var(--color-danger)' }} />
+        <WarningCircle className="h-8 w-8 mx-auto mb-2" style={{ color: 'var(--color-danger)' }} />
         <p className="text-sm font-medium" style={{ color: 'var(--color-ink)' }}>
           {error}
         </p>
@@ -48,7 +48,7 @@ export function DataTable({
   if (!rows || rows.length === 0) {
     return (
       <div className="erp-card p-10 text-center">
-        <Inbox className="h-8 w-8 mx-auto mb-2 opacity-40" style={{ color: 'var(--color-ink-muted)' }} />
+        <Archive className="h-8 w-8 mx-auto mb-2 opacity-40" style={{ color: 'var(--color-ink-muted)' }} />
         <p className="text-sm font-medium" style={{ color: 'var(--color-ink)' }}>
           {emptyTitle}
         </p>
@@ -122,7 +122,7 @@ export function DataTable({
               disabled={meta.page <= 1}
               onClick={() => onPageChange?.(meta.page - 1)}
             >
-              <ChevronLeft className="h-3.5 w-3.5" /> Prev
+              <NavArrowLeft className="h-3.5 w-3.5" /> Prev
             </Button>
             <Button
               variant="secondary"
@@ -130,7 +130,7 @@ export function DataTable({
               disabled={meta.page >= meta.totalPages}
               onClick={() => onPageChange?.(meta.page + 1)}
             >
-              Next <ChevronRight className="h-3.5 w-3.5" />
+              Next <NavArrowRight className="h-3.5 w-3.5" />
             </Button>
           </div>
         </div>

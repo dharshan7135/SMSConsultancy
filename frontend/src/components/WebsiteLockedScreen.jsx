@@ -1,4 +1,4 @@
-import { ShieldAlert, Lock, PhoneCall, AlertTriangle } from 'lucide-react';
+import { ShieldAlert, Lock, PhoneIncome, WarningTriangle } from 'iconoir-react';
 import { ADMIN_SUPPORT_CONTACTS, APP_DEFAULTS } from '../config/constants';
 import { useLanguage } from '../contexts/LanguageContext';
 import { formatDateTimeIN } from '../utils/formatters';
@@ -71,7 +71,7 @@ export function WebsiteLockedScreen({ lockoutState }) {
             color: 'var(--color-ink)',
           }}
         >
-          <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" style={{ color: 'var(--color-warning)' }} />
+          <WarningTriangle className="h-4 w-4 shrink-0 mt-0.5" style={{ color: 'var(--color-warning)' }} />
           <div className="space-y-1">
             <div className="font-bold">{t('login.lockedReason')}</div>
             <div className="font-mono-num text-[11px]" style={{ color: 'var(--color-ink-muted)' }}>
@@ -104,7 +104,7 @@ export function WebsiteLockedScreen({ lockoutState }) {
                   color: '#FFFFFF',
                 }}
               >
-                <PhoneCall className="h-4 w-4 shrink-0" />
+                <PhoneIncome className="h-4 w-4 shrink-0" />
                 <span>{c.phone}</span>
               </a>
             ))}

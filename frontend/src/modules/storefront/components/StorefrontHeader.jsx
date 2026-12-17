@@ -1,20 +1,20 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ShoppingCart,
+  Cart,
   Search,
-  X,
+  Xmark,
   User,
   LogOut,
-  PackageCheck,
+  BadgeCheck,
   ArrowLeft,
-  Sun,
-  Moon,
+  SunLight,
+  HalfMoon,
   Clock,
-  Truck,
-  PhoneCall,
+  DeliveryTruck,
+  PhoneIncome,
   Lock,
-} from 'lucide-react';
+} from 'iconoir-react';
 import { useLanguage } from '../../../contexts/LanguageContext';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { formatINR } from '../../../utils/formatters';
@@ -73,7 +73,7 @@ export function StorefrontHeader({
               {store.operatingHours || 'Open Daily 7:00 AM – 10:00 PM'}
             </span>
             <span className="hidden lg:inline-flex items-center gap-1.5 truncate">
-              <Truck className="h-3 w-3 shrink-0" style={{ color: '#E4E1D0' }} />
+              <DeliveryTruck className="h-3 w-3 shrink-0" style={{ color: '#E4E1D0' }} />
               {lang === 'ta'
                 ? `${formatINR(freeThreshold)}-க்கு மேல் இலவச டெலிவரி`
                 : `Free delivery above ${formatINR(freeThreshold)}`}
@@ -88,7 +88,7 @@ export function StorefrontHeader({
               className="inline-flex items-center gap-1 font-semibold hover:underline"
               style={{ color: '#FFFFFF' }}
             >
-              <PhoneCall className="h-3 w-3" /> {t('shop.whatsappDesk')}
+              <PhoneIncome className="h-3 w-3" /> {t('shop.whatsappDesk')}
             </a>
             <Link
               to={staffUser ? getStaffHomeRoute(staffUser) : '/'}
@@ -149,7 +149,7 @@ export function StorefrontHeader({
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md hover:bg-black/10 cursor-pointer"
                 style={{ color: 'var(--color-ink-muted)' }}
               >
-                <X className="h-3.5 w-3.5" />
+                <Xmark className="h-3.5 w-3.5" />
               </button>
             )}
           </div>
@@ -164,13 +164,13 @@ export function StorefrontHeader({
             onClick={toggleTheme}
             aria-label="Toggle Light/Dark theme"
           >
-            {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+            {theme === 'dark' ? <SunLight className="h-3.5 w-3.5" /> : <HalfMoon className="h-3.5 w-3.5" />}
           </Button>
 
           {customer ? (
             <div className="flex items-center gap-1.5">
               <Button variant="secondary" size="sm" onClick={onOpenOrders}>
-                <PackageCheck className="h-3.5 w-3.5" />
+                <BadgeCheck className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">{customer.fullName?.split(' ')[0] || t('shop.myOrders')}</span>
                 <span className="sm:hidden">{t('shop.myOrders')}</span>
               </Button>
@@ -208,7 +208,7 @@ export function StorefrontHeader({
           </button>
 
           <Button size="sm" onClick={onOpenCart} className="relative">
-            <ShoppingCart className="h-3.5 w-3.5" />
+            <Cart className="h-3.5 w-3.5" />
             <span>{t('shop.cart')}</span>
             {totalCartCount > 0 && (
               <span

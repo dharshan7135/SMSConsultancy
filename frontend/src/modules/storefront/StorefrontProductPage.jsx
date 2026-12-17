@@ -2,19 +2,19 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
-  ChevronRight,
+  NavArrowRight,
   Heart,
-  ShoppingCart,
+  Cart,
   Star,
-  Truck,
-  Store,
+  DeliveryTruck,
+  Shop,
   ShieldCheck,
-  CheckCircle2,
-  PackageCheck,
-  Sparkles,
-  AlertTriangle,
+  CheckCircle,
+  BadgeCheck,
+  Sparks,
+  WarningTriangle,
   Lock,
-} from 'lucide-react';
+} from 'iconoir-react';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { formatINR, formatDateIN } from '../../utils/formatters';
 import { getProductImageUrl } from '../../utils/productImages';
@@ -123,7 +123,7 @@ export function StorefrontProductPage() {
             className="h-14 w-14 mx-auto rounded-2xl flex items-center justify-center"
             style={{ backgroundColor: 'var(--color-warning-soft)', color: 'var(--color-warning)' }}
           >
-            <AlertTriangle className="h-7 w-7" />
+            <WarningTriangle className="h-7 w-7" />
           </div>
           <div className="space-y-1.5">
             <h1 className="font-display font-bold text-xl">{t('shop.loginRequiredTitle')}</h1>
@@ -157,7 +157,7 @@ export function StorefrontProductPage() {
     return (
       <main className="flex-1 w-full px-4 sm:px-6 lg:px-8 py-12">
         <div className="erp-card p-10 text-center max-w-lg mx-auto space-y-3">
-          <PackageCheck className="h-10 w-10 mx-auto" style={{ color: 'var(--color-ink-muted)' }} />
+          <BadgeCheck className="h-10 w-10 mx-auto" style={{ color: 'var(--color-ink-muted)' }} />
           <h1 className="font-display font-bold text-xl">{t('shop.productNotFound')}</h1>
           <p className="text-xs" style={{ color: 'var(--color-ink-muted)' }}>
             {t('shop.productNotFoundSub')}
@@ -220,9 +220,9 @@ export function StorefrontProductPage() {
           <Link to={baseShopPath || '/'} className="inline-flex items-center gap-1 font-semibold hover:underline" style={{ color: 'var(--color-ink)' }}>
             <ArrowLeft className="h-3.5 w-3.5" /> {t('shop.backToShop')}
           </Link>
-          <ChevronRight className="h-3.5 w-3.5" />
+          <NavArrowRight className="h-3.5 w-3.5" />
           <span>{categoryName(product.category) || t('shop.houseBrand')}</span>
-          <ChevronRight className="h-3.5 w-3.5" />
+          <NavArrowRight className="h-3.5 w-3.5" />
           <span className="font-semibold truncate max-w-xs sm:max-w-md" style={{ color: 'var(--color-ink)' }}>
             {productName(product)}
           </span>
@@ -336,7 +336,7 @@ export function StorefrontProductPage() {
               {activeSlide === 2 && (
                 <div className="flex-1 flex items-center justify-center">
                   <div className="w-full max-w-md rounded-xl border p-6 space-y-3 text-center" style={{ backgroundColor: 'var(--color-surface)', borderColor: 'var(--color-border)' }}>
-                    <Sparkles className="h-10 w-10 mx-auto" style={{ color: 'var(--color-accent-text)' }} />
+                    <Sparks className="h-10 w-10 mx-auto" style={{ color: 'var(--color-accent-text)' }} />
                     <h3 className="font-display font-bold text-lg">{lang === 'ta' ? 'Counter-Synced Savings' : 'Counter-Synced Savings'}</h3>
                     <div className="flex items-baseline justify-center gap-3">
                       <span className="font-mono-num text-3xl font-bold">{formatINR(price)}</span>
@@ -464,7 +464,7 @@ export function StorefrontProductPage() {
                     }}
                   >
                     <span>{product.unit ? `${product.unit.name || ''} (${unitCode(product.unit)})`.trim() : 'Standard Pack'}</span>
-                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--color-success)' }} />
+                    <CheckCircle className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--color-success)' }} />
                   </div>
                 </div>
 
@@ -508,7 +508,7 @@ export function StorefrontProductPage() {
                     className="flex-1 uppercase tracking-wide"
                     onClick={() => setCartOpen(true)}
                   >
-                    <ShoppingCart className="h-4 w-4" />
+                    <Cart className="h-4 w-4" />
                     {t('shop.cart')} ({inCartQty}) · {formatINR(price * inCartQty)}
                   </Button>
                 ) : (
@@ -518,7 +518,7 @@ export function StorefrontProductPage() {
                     disabled={!product.inStock}
                     onClick={() => addToCart(product, selectedQty)}
                   >
-                    <ShoppingCart className="h-4 w-4" />
+                    <Cart className="h-4 w-4" />
                     {product.inStock ? t('shop.addToCart') : t('shop.outOfStock')}
                   </Button>
                 )}
@@ -567,11 +567,11 @@ export function StorefrontProductPage() {
               </p>
               <div className="flex flex-wrap gap-3 pt-1">
                 <span className="inline-flex items-center gap-1.5 font-medium">
-                  <Truck className="h-3.5 w-3.5" style={{ color: 'var(--color-accent-text)' }} />
+                  <DeliveryTruck className="h-3.5 w-3.5" style={{ color: 'var(--color-accent-text)' }} />
                   {t('shop.delivery')} ({price >= freeThreshold ? t('shop.free') : formatINR(deliveryFee)})
                 </span>
                 <span className="inline-flex items-center gap-1.5 font-medium">
-                  <Store className="h-3.5 w-3.5" style={{ color: 'var(--color-accent-text)' }} />
+                  <Shop className="h-3.5 w-3.5" style={{ color: 'var(--color-accent-text)' }} />
                   {t('shop.pickup')} ({t('shop.free')})
                 </span>
               </div>
@@ -658,7 +658,7 @@ export function StorefrontProductPage() {
             {activeTab === 'delivery' && (
               <div className="erp-card-subtle p-5 text-xs space-y-2 max-w-3xl leading-relaxed">
                 <div className="font-semibold text-sm flex items-center gap-2">
-                  <Truck className="h-4 w-4" style={{ color: 'var(--color-accent-text)' }} />
+                  <DeliveryTruck className="h-4 w-4" style={{ color: 'var(--color-accent-text)' }} />
                   {t('shop.tabDelivery')}
                 </div>
                 <p style={{ color: 'var(--color-ink-muted)' }}>

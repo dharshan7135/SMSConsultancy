@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import {
-  PackageCheck,
-  Award,
+  BadgeCheck,
+  Medal,
   MapPin,
-  RotateCw,
+  Redo,
   Plus,
-  Truck,
-  Store,
-  CheckCircle2,
-  XCircle,
-} from 'lucide-react';
+  DeliveryTruck,
+  Shop,
+  CheckCircle,
+  XmarkCircle,
+} from 'iconoir-react';
 import { useLanguage } from '../../../contexts/LanguageContext';
 import { formatINR, formatDateTimeIN } from '../../../utils/formatters';
 import { APP_DEFAULTS } from '../../../config/constants';
@@ -86,7 +86,7 @@ export function AccountOrdersModal({
                 className="h-10 w-10 rounded-xl flex items-center justify-center shrink-0"
                 style={{ backgroundColor: '#FFFFFF', color: '#171717' }}
               >
-                <Award className="h-5 w-5" />
+                <Medal className="h-5 w-5" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
@@ -116,7 +116,7 @@ export function AccountOrdersModal({
         >
           <div className="flex items-center gap-2">
             {[
-              { id: 'orders', label: t('shop.ordersTab'), Icon: PackageCheck },
+              { id: 'orders', label: t('shop.ordersTab'), Icon: BadgeCheck },
               { id: 'profile', label: t('shop.profileTab'), Icon: MapPin },
             ].map(({ id, label, Icon }) => {
               const active = activeTab === id;
@@ -140,7 +140,7 @@ export function AccountOrdersModal({
 
           {activeTab === 'orders' && (
             <Button size="sm" variant="ghost" onClick={onRefreshOrders} loading={loadingOrders}>
-              <RotateCw className="h-3.5 w-3.5" />
+              <Redo className="h-3.5 w-3.5" />
             </Button>
           )}
         </div>
@@ -149,7 +149,7 @@ export function AccountOrdersModal({
         {activeTab === 'orders' ? (
           orders.length === 0 ? (
             <div className="py-10 text-center space-y-2">
-              <PackageCheck className="h-8 w-8 mx-auto" style={{ color: 'var(--color-ink-muted)' }} />
+              <BadgeCheck className="h-8 w-8 mx-auto" style={{ color: 'var(--color-ink-muted)' }} />
               <div className="font-semibold text-sm">{t('shop.noOrdersYet')}</div>
               <p className="text-xs max-w-sm mx-auto" style={{ color: 'var(--color-ink-muted)' }}>
                 {t('shop.noOrdersSub')}
@@ -172,9 +172,9 @@ export function AccountOrdersModal({
                         <span className="font-mono-num font-bold text-sm">{o.orderNumber}</span>
                         <Badge tone={o.fulfillmentType === 'DELIVERY' ? 'info' : 'neutral'}>
                           {o.fulfillmentType === 'DELIVERY' ? (
-                            <span className="inline-flex items-center gap-1"><Truck className="h-3 w-3" /> {t('shop.delivery')}</span>
+                            <span className="inline-flex items-center gap-1"><DeliveryTruck className="h-3 w-3" /> {t('shop.delivery')}</span>
                           ) : (
-                            <span className="inline-flex items-center gap-1"><Store className="h-3 w-3" /> {t('shop.pickup')}</span>
+                            <span className="inline-flex items-center gap-1"><Shop className="h-3 w-3" /> {t('shop.pickup')}</span>
                           )}
                         </Badge>
                       </div>
@@ -197,7 +197,7 @@ export function AccountOrdersModal({
                         className="rounded-lg px-3 py-2 flex items-center gap-2 text-xs font-medium"
                         style={{ backgroundColor: 'var(--color-danger-soft)', color: 'var(--color-danger)' }}
                       >
-                        <XCircle className="h-4 w-4 shrink-0" />
+                        <XmarkCircle className="h-4 w-4 shrink-0" />
                         {lang === 'ta' ? 'இந்த ஆர்டர் ரத்து செய்யப்பட்டது.' : 'This order was cancelled.'}
                       </div>
                     ) : (
@@ -216,7 +216,7 @@ export function AccountOrdersModal({
                                 className="text-[10px] font-medium truncate flex items-center gap-0.5"
                                 style={{ color: reached ? 'var(--color-ink)' : 'var(--color-ink-muted)' }}
                               >
-                                {reached && <CheckCircle2 className="h-2.5 w-2.5 shrink-0" style={{ color: 'var(--color-success)' }} />}
+                                {reached && <CheckCircle className="h-2.5 w-2.5 shrink-0" style={{ color: 'var(--color-success)' }} />}
                                 <span className="truncate">{STEP_LABELS[st]?.[lang] || st}</span>
                               </div>
                             </div>
@@ -246,7 +246,7 @@ export function AccountOrdersModal({
                       <div className="flex items-center gap-2.5 shrink-0">
                         <span className="font-mono-num font-bold text-sm">{formatINR(o.totalAmount)}</span>
                         <Button size="sm" variant="secondary" onClick={() => onReorder(o)}>
-                          <RotateCw className="h-3 w-3" /> {t('shop.reorder')}
+                          <Redo className="h-3 w-3" /> {t('shop.reorder')}
                         </Button>
                       </div>
                     </div>

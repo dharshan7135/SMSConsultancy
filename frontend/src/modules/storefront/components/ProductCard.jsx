@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { Plus, ArrowUpRight, Lock } from 'lucide-react';
+import { Plus, ArrowUpRight, Lock } from 'iconoir-react';
 import { useLanguage } from '../../../contexts/LanguageContext';
 import { formatINR } from '../../../utils/formatters';
 import { getProductImageUrl } from '../../../utils/productImages';

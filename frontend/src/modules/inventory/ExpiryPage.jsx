@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Trash } from 'iconoir-react';
 import { api, getErrorMessage, DB_UPDATED_EVENT } from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -111,7 +111,7 @@ export function ExpiryPage({ embedded = false }) {
               setDisposeForm({ action: 'DISCARD', reason: r.daysLeft <= 0 ? 'Expired batch discarded' : 'Damaged / returning to supplier' });
             }}
           >
-            <Trash2 className="h-3.5 w-3.5" /> Dispose / Return
+            <Trash className="h-3.5 w-3.5" /> Dispose / Return
           </Button>
         ),
     },

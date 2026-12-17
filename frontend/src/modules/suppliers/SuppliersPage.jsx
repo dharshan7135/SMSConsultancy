@@ -2,26 +2,26 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Plus,
-  AlertTriangle,
+  WarningTriangle,
   Eye,
-  IndianRupee,
-  Edit2,
+  Coins,
+  EditPencil,
   Package,
-  Truck,
-  ClipboardList,
-  CheckCircle2,
+  DeliveryTruck,
+  TaskList,
+  CheckCircle,
   Clock,
   ArrowRight,
-  FileDown,
-  Trash2,
-  Sparkles,
-  GripVertical,
+  PageDown,
+  Trash,
+  Sparks,
+  Drag,
   Search,
-  History,
-  Kanban,
-  Route,
-  Users,
-} from 'lucide-react';
+  ClockRotateRight,
+  KanbanBoard,
+  PathArrow,
+  Group,
+} from 'iconoir-react';
 import { VisualTrackingSection } from './VisualTrackingSection';
 import { api, getErrorMessage } from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
@@ -43,7 +43,7 @@ const TRACKING_COLUMNS = [
     tone: 'danger',
     accentBorder: 'var(--color-border-strong)',
     headerBg: 'var(--color-surface-subtle)',
-    icon: ClipboardList,
+    icon: TaskList,
     nextStatus: 'DELIVERY_IN_PROGRESS',
     nextLabel: 'Place Order',
   },
@@ -54,7 +54,7 @@ const TRACKING_COLUMNS = [
     tone: 'warning',
     accentBorder: 'var(--color-warning-soft)',
     headerBg: 'var(--color-warning-soft)',
-    icon: Truck,
+    icon: DeliveryTruck,
     nextStatus: 'RECEIVED',
     nextLabel: 'Mark Received',
   },
@@ -76,7 +76,7 @@ const TRACKING_COLUMNS = [
     tone: 'success',
     accentBorder: 'var(--color-success-soft)',
     headerBg: 'var(--color-success-soft)',
-    icon: CheckCircle2,
+    icon: CheckCircle,
     nextStatus: null,
     nextLabel: null,
   },
@@ -635,7 +635,7 @@ export function SuppliersPage() {
           {hasPermission('suppliers.write') && (
             <>
               <Button variant="ghost" size="sm" onClick={() => openEditSupplier(r)} title="Edit Supplier">
-                <Edit2 className="h-3.5 w-3.5" />
+                <EditPencil className="h-3.5 w-3.5" />
               </Button>
               {r.outstandingAmount > 0 && (
                 <Button
@@ -646,7 +646,7 @@ export function SuppliersPage() {
                     setPayForm({ amount: String(r.outstandingAmount), method: 'BANK_TRANSFER', reference: '', notes: '' });
                   }}
                 >
-                  <IndianRupee className="h-3 w-3" /> Pay
+                  <Coins className="h-3 w-3" /> Pay
                 </Button>
               )}
             </>
@@ -720,7 +720,7 @@ export function SuppliersPage() {
             <Eye className="h-3.5 w-3.5" /> Details
           </Button>
           <Button variant="ghost" size="sm" onClick={() => downloadPoPdf(r)} title="Download Order PDF">
-            <FileDown className="h-3.5 w-3.5" />
+            <PageDown className="h-3.5 w-3.5" />
           </Button>
         </div>
       ),
@@ -753,11 +753,11 @@ export function SuppliersPage() {
               </Button>
             )}
             <Button variant="danger" size="sm" onClick={() => setLowStockModalOpen(true)}>
-              <AlertTriangle className="h-3.5 w-3.5" /> {t('suppliers.showLowStock')}
+              <WarningTriangle className="h-3.5 w-3.5" /> {t('suppliers.showLowStock')}
             </Button>
             {hasPermission('purchases.write') && (
               <Button size="sm" onClick={() => openPlaceOrderModal()}>
-                <ClipboardList className="h-3.5 w-3.5" /> {t('suppliers.placeStockOrder')}
+                <TaskList className="h-3.5 w-3.5" /> {t('suppliers.placeStockOrder')}
               </Button>
             )}
           </>
@@ -806,10 +806,10 @@ export function SuppliersPage() {
           role="tablist"
         >
           {[
-            { id: 'board', label: t('suppliers.tabs.board'), icon: Kanban },
-            { id: 'visual', label: t('suppliers.tabs.visual'), icon: Route },
-            { id: 'suppliers', label: t('suppliers.tabs.suppliers'), icon: Users },
-            { id: 'history', label: t('suppliers.tabs.history'), icon: History },
+            { id: 'board', label: t('suppliers.tabs.board'), icon: KanbanBoard },
+            { id: 'visual', label: t('suppliers.tabs.visual'), icon: PathArrow },
+            { id: 'suppliers', label: t('suppliers.tabs.suppliers'), icon: Group },
+            { id: 'history', label: t('suppliers.tabs.history'), icon: ClockRotateRight },
           ].map((tb) => {
             const Icon = tb.icon;
             const active = activeTab === tb.id;
@@ -976,7 +976,7 @@ export function SuppliersPage() {
                             >
                               <div className="flex items-center gap-1.5">
                                 {canEdit && (
-                                  <GripVertical className="h-3.5 w-3.5 shrink-0 opacity-40 cursor-grab active:cursor-grabbing" />
+                                  <Drag className="h-3.5 w-3.5 shrink-0 opacity-40 cursor-grab active:cursor-grabbing" />
                                 )}
                                 <span className="font-mono-num text-xs font-bold group-hover:underline">
                                   {order.poNumber}
@@ -1405,7 +1405,7 @@ export function SuppliersPage() {
                                   )}
                                   {hasPermission('suppliers.write') && sp.mapped && (
                                     <Button variant="ghost" size="sm" onClick={() => handleUnlinkProduct(sp.productId)} title="Unassign">
-                                      <Trash2 className="h-3.5 w-3.5" style={{ color: 'var(--color-danger)' }} />
+                                      <Trash className="h-3.5 w-3.5" style={{ color: 'var(--color-danger)' }} />
                                     </Button>
                                   )}
                                 </div>
@@ -1568,7 +1568,7 @@ export function SuppliersPage() {
             <div className="flex gap-1.5">
               {orderForm.supplierId && (
                 <Button type="button" size="sm" variant="secondary" onClick={autofillLowStockForSupplier}>
-                  <Sparkles className="h-3 w-3" /> Auto-fill Low Stock
+                  <Sparks className="h-3 w-3" /> Auto-fill Low Stock
                 </Button>
               )}
               <Button
@@ -1694,7 +1694,7 @@ export function SuppliersPage() {
                         setOrderForm((f) => ({ ...f, items: f.items.filter((_, i) => i !== idx) }))
                       }
                     >
-                      <Trash2 className="h-3.5 w-3.5" style={{ color: 'var(--color-danger)' }} />
+                      <Trash className="h-3.5 w-3.5" style={{ color: 'var(--color-danger)' }} />
                     </Button>
                   )}
                 </div>
@@ -1808,7 +1808,7 @@ export function SuppliersPage() {
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t" style={{ borderColor: 'var(--color-border)' }}>
                 <div className="flex gap-2">
                   <Button variant="secondary" size="sm" onClick={() => downloadPoPdf(selectedOrder)}>
-                    <FileDown className="h-3.5 w-3.5" /> Download PO PDF
+                    <PageDown className="h-3.5 w-3.5" /> Download PO PDF
                   </Button>
                   {hasPermission('purchases.write') && hasUnreceived && selectedOrder.status !== 'CANCELLED' && (
                     <Button
@@ -1816,7 +1816,7 @@ export function SuppliersPage() {
                       loading={movingOrderId === selectedOrder.id}
                       onClick={() => moveOrderStatus(selectedOrder, 'VERIFIED', true)}
                     >
-                      <CheckCircle2 className="h-3.5 w-3.5" /> Verify &amp; Add Stock to Inventory
+                      <CheckCircle className="h-3.5 w-3.5" /> Verify &amp; Add Stock to Inventory
                     </Button>
                   )}
                 </div>

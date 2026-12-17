@@ -1,4 +1,4 @@
-import { Languages } from 'lucide-react';
+import { Translate } from 'iconoir-react';
 import { useLanguage } from '../../contexts/LanguageContext';
 
 export function LanguageToggle({ compact = false, dark = false }) {
@@ -15,7 +15,7 @@ export function LanguageToggle({ compact = false, dark = false }) {
       aria-label="Language switcher"
     >
       {!compact && (
-        <Languages
+        <Translate
           className="h-3.5 w-3.5 mx-1.5 hidden sm:block"
           style={{ color: dark ? 'var(--color-charcoal-muted)' : 'var(--color-ink-muted)' }}
         />

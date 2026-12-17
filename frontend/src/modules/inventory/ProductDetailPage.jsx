@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { ArrowLeft, MapPin } from 'lucide-react';
+import { ArrowLeft, MapPin } from 'iconoir-react';
 import { api, getErrorMessage } from '../../services/api';
 import { formatINR, formatDateIN, formatDateTimeIN } from '../../utils/formatters';
 import { getProductImageUrl } from '../../utils/productImages';

@@ -11,7 +11,7 @@ import {
   Tooltip,
   Legend,
 } from 'recharts';
-import { Download, Plus } from 'lucide-react';
+import { Download, Plus } from 'iconoir-react';
 import { api, getErrorMessage, DB_UPDATED_EVENT } from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 import { formatINR, formatDateIN } from '../../utils/formatters';

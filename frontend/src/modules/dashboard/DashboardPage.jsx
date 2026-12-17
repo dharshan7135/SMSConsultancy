@@ -18,21 +18,21 @@ import {
 import {
   ScanBarcode,
   Plus,
-  ClipboardList,
+  TaskList,
   UserPlus,
-  AlertTriangle,
-  ClockAlert,
+  WarningTriangle,
+  Alarm,
   ArrowRight,
-  RefreshCw,
+  Refresh,
   ArrowUpRight,
   ArrowDownRight,
-  CheckCircle2,
+  CheckCircle,
   Circle,
   Wallet,
   ShoppingBag,
-  ReceiptText,
-  IndianRupee,
-} from 'lucide-react';
+  MultiplePages,
+  Coins,
+} from 'iconoir-react';
 import { api, getErrorMessage, DB_UPDATED_EVENT } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
@@ -211,12 +211,12 @@ export function DashboardPage() {
         actions={
           <>
             <Button variant="secondary" size="sm" onClick={loadDashboard}>
-              <RefreshCw className="h-3.5 w-3.5" /> {t('common.refresh')}
+              <Refresh className="h-3.5 w-3.5" /> {t('common.refresh')}
             </Button>
             {hasPermission('credit.manage') && (
               <Link to="/credit">
                 <Button variant="secondary" size="sm">
-                  <IndianRupee className="h-3.5 w-3.5" /> {t('dashboard.collectDue')}
+                  <Coins className="h-3.5 w-3.5" /> {t('dashboard.collectDue')}
                 </Button>
               </Link>
             )}
@@ -248,7 +248,7 @@ export function DashboardPage() {
                   style={{ borderColor: 'var(--color-border)' }}
                 >
                   {item.done ? (
-                    <CheckCircle2 className="h-3.5 w-3.5" style={{ color: 'var(--color-success)' }} />
+                    <CheckCircle className="h-3.5 w-3.5" style={{ color: 'var(--color-success)' }} />
                   ) : (
                     <Circle className="h-3.5 w-3.5" style={{ color: 'var(--color-ink-muted)' }} />
                   )}
@@ -433,45 +433,116 @@ export function DashboardPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-            <div className="xl:col-span-8 erp-card p-5 min-w-0">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-                <div>
-                  <h2 className="text-base font-bold">{t('dashboard.trendTitle')}</h2>
-                  <p className="text-xs" style={{ color: 'var(--color-ink-muted)' }}>
-                    {t('dashboard.trendSub')}
-                  </p>
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+            {(() => {
+              const trendDays = charts.dailyTrend || [];
+              const totalRev14 = trendDays.reduce((s, d) => s + Number(d.revenue || 0), 0);
+              const totalGp14 = trendDays.reduce((s, d) => s + Number(d.grossProfit || 0), 0);
+              const marginPct14 = totalRev14 > 0 ? ((totalGp14 / totalRev14) * 100).toFixed(1) : '0.0';
+              const peakDay = trendDays.reduce(
+                (best, d) => (Number(d.revenue || 0) > Number(best?.revenue || 0) ? d : best),
+                trendDays[0] || null
+              );
+              const formatAxisINR = (v) => {
+                const n = Number(v || 0);
+                if (n >= 100000) return `₹${(n / 100000).toFixed(1)}L`;
+                if (n >= 1000) return `₹${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k`;
+                return `₹${Math.round(n)}`;
+              };
+
+              return (
+                <div className="xl:col-span-8 erp-card p-5 min-w-0 flex flex-col gap-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-base font-bold">{t('dashboard.trendTitle')}</h2>
+                      <p className="text-xs" style={{ color: 'var(--color-ink-muted)' }}>
+                        {t('dashboard.trendSub')}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('analytics')}
+                      className="text-xs font-semibold hover:underline cursor-pointer"
+                      style={{ color: 'var(--color-accent-text)' }}
+                    >
+                      {t('dashboard.openFullPl')}
+                    </button>
+                  </div>
+
+                  {/* 14-Day Summary Strip */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                    <div className="erp-card-subtle px-3 py-2">
+                      <div className="text-[11px]" style={{ color: 'var(--color-ink-muted)' }}>14-Day Revenue</div>
+                      <div className="font-mono-num text-sm font-bold mt-0.5">{formatINR(totalRev14)}</div>
+                    </div>
+                    <div className="erp-card-subtle px-3 py-2">
+                      <div className="text-[11px]" style={{ color: 'var(--color-ink-muted)' }}>14-Day Gross Profit</div>
+                      <div className="font-mono-num text-sm font-bold mt-0.5" style={{ color: 'var(--color-success)' }}>
+                        {formatINR(totalGp14)}
+                      </div>
+                    </div>
+                    <div className="erp-card-subtle px-3 py-2">
+                      <div className="text-[11px]" style={{ color: 'var(--color-ink-muted)' }}>Avg Gross Margin</div>
+                      <div className="font-mono-num text-sm font-bold mt-0.5">{marginPct14}%</div>
+                    </div>
+                    <div className="erp-card-subtle px-3 py-2">
+                      <div className="text-[11px]" style={{ color: 'var(--color-ink-muted)' }}>
+                        Peak Day {peakDay?.label ? `(${peakDay.label})` : ''}
+                      </div>
+                      <div className="font-mono-num text-sm font-bold mt-0.5" style={{ color: 'var(--color-accent-text)' }}>
+                        {formatINR(peakDay?.revenue || 0)}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Responsive Chart filling remaining card height cleanly */}
+                  <div className="flex-1 min-h-[280px] w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart data={trendDays} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+                        <defs>
+                          <linearGradient id="dashRevGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="var(--color-accent)" stopOpacity={0.28} />
+                            <stop offset="95%" stopColor="var(--color-accent)" stopOpacity={0.02} />
+                          </linearGradient>
+                          <linearGradient id="dashGpGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="var(--color-success)" stopOpacity={0.28} />
+                            <stop offset="95%" stopColor="var(--color-success)" stopOpacity={0.02} />
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
+                        <XAxis dataKey="label" tick={{ fontSize: 11 }} tickMargin={6} />
+                        <YAxis tick={{ fontSize: 11 }} width={48} tickFormatter={formatAxisINR} />
+                        <Tooltip formatter={(val) => formatINR(val)} />
+                        <Legend wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />
+                        <Area
+                          type="monotone"
+                          dataKey="revenue"
+                          name="Sales Revenue"
+                          stroke="var(--color-ink)"
+                          fill="url(#dashRevGrad)"
+                          strokeWidth={2.2}
+                        />
+                        <Area
+                          type="monotone"
+                          dataKey="grossProfit"
+                          name="Gross Profit"
+                          stroke="var(--color-success)"
+                          fill="url(#dashGpGrad)"
+                          strokeWidth={2}
+                        />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('analytics')}
-                  className="text-xs font-semibold hover:underline cursor-pointer"
-                  style={{ color: 'var(--color-accent-text)' }}
-                >
-                  {t('dashboard.openFullPl')}
-                </button>
-              </div>
-              <div className="h-72 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={charts.dailyTrend}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
-                    <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-                    <YAxis tick={{ fontSize: 11 }} />
-                    <Tooltip formatter={(val) => formatINR(val)} />
-                    <Legend wrapperStyle={{ fontSize: 12 }} />
-                    <Area type="monotone" dataKey="revenue" name="Sales Revenue" stroke="var(--color-ink)" fill="var(--color-accent-soft)" strokeWidth={2.2} />
-                    <Area type="monotone" dataKey="grossProfit" name="Gross Profit" stroke="var(--color-success)" fill="var(--color-success-soft)" strokeWidth={2} />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
+              );
+            })()}
 
             {/* Operational Alert Rail */}
             <div className="xl:col-span-4 erp-card p-5 flex flex-col gap-5 min-w-0">
               <div>
                 <div className="flex items-center justify-between mb-2.5">
                   <h3 className="text-sm font-bold flex items-center gap-1.5">
-                    <AlertTriangle className="h-4 w-4" style={{ color: 'var(--color-warning)' }} />
+                    <WarningTriangle className="h-4 w-4" style={{ color: 'var(--color-warning)' }} />
                     {t('dashboard.lowStockWatchlist')}
                   </h3>
                   <Link to="/inventory?lowStockOnly=true" className="text-xs font-semibold hover:underline" style={{ color: 'var(--color-accent-text)' }}>
@@ -519,7 +590,7 @@ export function DashboardPage() {
               <div className="border-t pt-4" style={{ borderColor: 'var(--color-border)' }}>
                 <div className="flex items-center justify-between mb-2.5">
                   <h3 className="text-sm font-bold flex items-center gap-1.5">
-                    <ClockAlert className="h-4 w-4" style={{ color: 'var(--color-danger)' }} />
+                    <Alarm className="h-4 w-4" style={{ color: 'var(--color-danger)' }} />
                     {t('dashboard.nearExpiryBatches')}
                   </h3>
                   <Link to="/inventory?tab=expiry" className="text-xs font-semibold hover:underline" style={{ color: 'var(--color-accent-text)' }}>
@@ -606,7 +677,7 @@ export function DashboardPage() {
             <div className="erp-card p-4 space-y-2">
               <div className="flex items-center justify-between text-xs" style={{ color: 'var(--color-ink-muted)' }}>
                 <span>This Month Sales</span>
-                <ReceiptText className="h-4 w-4" />
+                <MultiplePages className="h-4 w-4" />
               </div>
               <div className="font-mono-num text-2xl font-bold">{formatINR(financialSummary.thisMonthRevenue)}</div>
               {renderTrendPill(financialSummary.revenueTrendPct)}
@@ -614,7 +685,7 @@ export function DashboardPage() {
             <div className="erp-card p-4 space-y-2">
               <div className="flex items-center justify-between text-xs" style={{ color: 'var(--color-ink-muted)' }}>
                 <span>This Month Purchases</span>
-                <ClipboardList className="h-4 w-4" />
+                <TaskList className="h-4 w-4" />
               </div>
               <div className="font-mono-num text-2xl font-bold">{formatINR(financialSummary.thisMonthPurchases)}</div>
               {renderTrendPill(financialSummary.purchasesTrendPct, true)}
@@ -694,16 +765,16 @@ export function DashboardPage() {
               <Link to="/inventory?new=1"><Button variant="secondary" size="sm"><Plus className="h-3.5 w-3.5" /> Add Product</Button></Link>
             )}
             {hasPermission('purchases.write') && (
-              <Link to="/suppliers?newOrder=1"><Button variant="secondary" size="sm"><ClipboardList className="h-3.5 w-3.5" /> Order from Supplier</Button></Link>
+              <Link to="/suppliers?newOrder=1"><Button variant="secondary" size="sm"><TaskList className="h-3.5 w-3.5" /> Order from Supplier</Button></Link>
             )}
             {hasPermission('customers.write') && (
               <Link to="/customers?new=1"><Button variant="secondary" size="sm"><UserPlus className="h-3.5 w-3.5" /> Add Customer</Button></Link>
             )}
             {hasPermission('inventory.view') && (
-              <Link to="/inventory?lowStockOnly=true"><Button variant="secondary" size="sm"><AlertTriangle className="h-3.5 w-3.5" /> View Low Stock</Button></Link>
+              <Link to="/inventory?lowStockOnly=true"><Button variant="secondary" size="sm"><WarningTriangle className="h-3.5 w-3.5" /> View Low Stock</Button></Link>
             )}
             {hasPermission('orders.view') && (
-              <Link to="/billing?tab=online"><Button variant="secondary" size="sm"><ClockAlert className="h-3.5 w-3.5" /> Online Orders</Button></Link>
+              <Link to="/billing?tab=online"><Button variant="secondary" size="sm"><Alarm className="h-3.5 w-3.5" /> Online Orders</Button></Link>
             )}
           </div>
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Gift } from 'lucide-react';
+import { Gift } from 'iconoir-react';
 import './BuyNowTruckButton.css';
 const T = {
   labelOut: [0, 240],

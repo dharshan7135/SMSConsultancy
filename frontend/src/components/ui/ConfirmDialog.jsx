@@ -1,4 +1,4 @@
-import { AlertTriangle } from 'lucide-react';
+import { WarningTriangle } from 'iconoir-react';
 import { Modal } from './Modal';
 import { Button } from './Button';
 
@@ -22,7 +22,7 @@ export function ConfirmDialog({
             color: tone === 'danger' ? 'var(--color-danger)' : 'var(--color-warning)',
           }}
         >
-          <AlertTriangle className="h-5 w-5" />
+          <WarningTriangle className="h-5 w-5" />
         </div>
         <p className="text-sm leading-relaxed" style={{ color: 'var(--color-ink-muted)' }}>
           {message}

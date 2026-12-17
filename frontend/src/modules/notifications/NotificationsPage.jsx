@@ -1,25 +1,25 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
-  Inbox,
-  AlertTriangle,
-  ClockAlert,
-  ReceiptText,
+  Archive,
+  WarningTriangle,
+  Alarm,
+  MultiplePages,
   ShoppingBag,
   Wallet,
-  RefreshCw,
-  CheckCheck,
-  CheckCircle2,
+  Refresh,
+  DoubleCheck,
+  CheckCircle,
   Circle,
-  FileDown,
+  PageDown,
   Plus,
-  Trash2,
+  Trash,
   Search,
   MailOpen,
   Mail,
   ArrowRight,
-  ListChecks,
-} from 'lucide-react';
+  ListSelect,
+} from 'iconoir-react';
 import { api, getErrorMessage, NOTIFICATIONS_UPDATED_EVENT } from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 import { useLanguage } from '../../contexts/LanguageContext';
@@ -30,13 +30,13 @@ import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 
 const CATEGORY_META = {
-  LOW_STOCK: { labelEn: 'Low Stock', labelTa: 'குறைந்த இருப்பு', tone: 'warning', icon: AlertTriangle },
-  EXPIRY: { labelEn: 'Expiry', labelTa: 'காலாவதி', tone: 'danger', icon: ClockAlert },
-  BILL: { labelEn: 'Bill / Invoice', labelTa: 'பில் / ரசீது', tone: 'success', icon: ReceiptText },
+  LOW_STOCK: { labelEn: 'Low Stock', labelTa: 'குறைந்த இருப்பு', tone: 'warning', icon: WarningTriangle },
+  EXPIRY: { labelEn: 'Expiry', labelTa: 'காலாவதி', tone: 'danger', icon: Alarm },
+  BILL: { labelEn: 'Bill / Invoice', labelTa: 'பில் / ரசீது', tone: 'success', icon: MultiplePages },
   ONLINE_ORDER: { labelEn: 'Online Order', labelTa: 'ஆன்லைன் ஆர்டர்', tone: 'accent', icon: ShoppingBag },
   CUSTOMER_CREDIT: { labelEn: 'Credit Due', labelTa: 'கடன் நிலுவை', tone: 'warning', icon: Wallet },
-  PURCHASE_ORDER: { labelEn: 'Supplier Order', labelTa: 'சப்ளையர் ஆர்டர்', tone: 'info', icon: Inbox },
-  SYSTEM_SCAN: { labelEn: 'System Scan', labelTa: 'கணினி சோதனை', tone: 'neutral', icon: Inbox },
+  PURCHASE_ORDER: { labelEn: 'Supplier Order', labelTa: 'சப்ளையர் ஆர்டர்', tone: 'info', icon: Archive },
+  SYSTEM_SCAN: { labelEn: 'System Scan', labelTa: 'கணினி சோதனை', tone: 'neutral', icon: Archive },
 };
 
 export function NotificationsPage() {
@@ -299,10 +299,10 @@ export function NotificationsPage() {
         actions={
           <>
             <Button variant="secondary" size="sm" onClick={handleMarkAllRead}>
-              <CheckCheck className="h-3.5 w-3.5" /> {t('nav.markAllRead')}
+              <DoubleCheck className="h-3.5 w-3.5" /> {t('nav.markAllRead')}
             </Button>
             <Button size="sm" loading={scanning} onClick={handleScanAlerts}>
-              <RefreshCw className="h-3.5 w-3.5" /> {t('nav.scanAlerts')}
+              <Refresh className="h-3.5 w-3.5" /> {t('nav.scanAlerts')}
             </Button>
           </>
         }
@@ -452,7 +452,7 @@ export function NotificationsPage() {
                         )}
                         {subtasks.length > 0 && (
                           <span className="inline-flex items-center gap-1 font-mono-num font-semibold">
-                            <ListChecks className="h-3 w-3" />
+                            <ListSelect className="h-3 w-3" />
                             {doneCount}/{subtasks.length}
                           </span>
                         )}
@@ -516,7 +516,7 @@ export function NotificationsPage() {
                       variant={selected.isCompleted ? 'secondary' : 'primary'}
                       onClick={() => toggleComplete(selected)}
                     >
-                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      <CheckCircle className="h-3.5 w-3.5" />
                       {selected.isCompleted
                         ? lang === 'ta' ? 'மீண்டும் திற' : 'Reopen'
                         : lang === 'ta' ? 'செய்தியை முடி' : 'Complete Message'}
@@ -554,7 +554,7 @@ export function NotificationsPage() {
                         loading={downloadingPdf}
                         onClick={() => downloadBillPdf(selected.entityId, selected.metadata?.invoiceNumber)}
                       >
-                        <FileDown className="h-3.5 w-3.5" />
+                        <PageDown className="h-3.5 w-3.5" />
                         {lang === 'ta' ? 'பில் PDF பதிவிறக்கு' : 'Download Bill PDF'}
                       </Button>
                     </div>
@@ -628,7 +628,7 @@ export function NotificationsPage() {
                 <div className="border-t pt-4 space-y-3" style={{ borderColor: 'var(--color-border)' }}>
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-sm font-bold">
-                      <ListChecks className="h-4 w-4" />
+                      <ListSelect className="h-4 w-4" />
                       <span>{lang === 'ta' ? 'துணைப் பணிகள் (Subtasks)' : 'Action Subtasks'}</span>
                     </div>
                     <span className="font-mono-num text-xs font-semibold" style={{ color: 'var(--color-ink-muted)' }}>
@@ -669,7 +669,7 @@ export function NotificationsPage() {
                             className="flex items-center gap-2.5 flex-1 text-left cursor-pointer"
                           >
                             {st.done ? (
-                              <CheckCircle2 className="h-4 w-4 shrink-0" style={{ color: 'var(--color-success)' }} />
+                              <CheckCircle className="h-4 w-4 shrink-0" style={{ color: 'var(--color-success)' }} />
                             ) : (
                               <Circle className="h-4 w-4 shrink-0" style={{ color: 'var(--color-ink-muted)' }} />
                             )}
@@ -683,7 +683,7 @@ export function NotificationsPage() {
                             className="p-1 rounded hover:bg-[var(--color-surface-hover)] cursor-pointer"
                             aria-label="Delete subtask"
                           >
-                            <Trash2 className="h-3.5 w-3.5" style={{ color: 'var(--color-ink-muted)' }} />
+                            <Trash className="h-3.5 w-3.5" style={{ color: 'var(--color-ink-muted)' }} />
                           </button>
                         </div>
                       ))
