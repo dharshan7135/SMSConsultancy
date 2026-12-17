@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Gift } from 'lucide-react';
 import './BuyNowTruckButton.css';
-
-// Timeline beats in ms: ONE unified animation clock
 const T = {
   labelOut: [0, 240],
   square: [60, 520],

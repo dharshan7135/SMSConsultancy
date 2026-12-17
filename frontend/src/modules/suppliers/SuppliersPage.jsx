@@ -164,8 +164,8 @@ export function SuppliersPage() {
     setSearchParams(nextTab === 'board' ? {} : { tab: nextTab });
   };
 
-  const loadAll = async () => {
-    setLoading(true);
+  const loadAll = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const [supRes, poRes, prodRes] = await Promise.all([
         api.get('/suppliers'),
@@ -178,7 +178,7 @@ export function SuppliersPage() {
     } catch (err) {
       toast.error(getErrorMessage(err));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
@@ -445,8 +445,8 @@ export function SuppliersPage() {
           ? `${order.poNumber} moved to ${label} & stock added to inventory`
           : `${order.poNumber} moved to ${label}`
       );
-      // Refresh derived totals/stock in background; don't block the card move.
-      if (receiveToStock) loadAll().catch(() => {});
+      // Refresh derived totals/stock in background; don't block or blink the cards.
+      if (receiveToStock) loadAll(true).catch(() => {});
     } catch (err) {
       // Roll back the optimistic move.
       setOrders((prev) => prev.map((o) => (o.id === order.id ? previousOrder : o)));
