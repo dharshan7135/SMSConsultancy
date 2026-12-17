@@ -8,6 +8,7 @@ backend/node_modules/
 .env
 .env.*
 .env.example
+backend/.env.example
 frontend/.env
 frontend/.env.*
 !frontend/.env.example
