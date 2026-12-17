@@ -1,6 +1,3 @@
-import * as XLSX from 'xlsx';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
 import { api } from '../services/api';
 import { APP_DEFAULTS } from '../config/constants';
 
@@ -44,16 +41,22 @@ export function exportRowsToCsv(filename, rows) {
   triggerBlobDownload(blob, `${filename}.csv`);
 }
 
-export function exportRowsToExcel(filename, sheetName, rows) {
+export async function exportRowsToExcel(filename, sheetName, rows) {
   if (!rows || !rows.length) return;
+  const XLSX = await import('xlsx');
   const ws = XLSX.utils.json_to_sheet(rows);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, sheetName || 'Report');
   XLSX.writeFile(wb, `${filename}.xlsx`);
 }
 
-export function exportTableToPdf(filename, title, columns, rows) {
-  const doc = new jsPDF({ orientation: 'landscape' });
+export async function exportTableToPdf(filename, title, columns, rows) {
+  const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable'),
+  ]);
+  const JsPdfCtor = jsPDF?.jsPDF || jsPDF;
+  const doc = new JsPdfCtor({ orientation: 'landscape' });
   doc.setFontSize(14);
   doc.text(APP_DEFAULTS.storeName, 14, 15);
   doc.setFontSize(11);

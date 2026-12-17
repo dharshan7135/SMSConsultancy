@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ResponsiveContainer,
@@ -33,7 +33,7 @@ import {
   ReceiptText,
   IndianRupee,
 } from 'lucide-react';
-import { api, getErrorMessage } from '../../services/api';
+import { api, getErrorMessage, DB_UPDATED_EVENT } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { formatINR, formatINRCompact, formatDateIN, formatDateTimeIN } from '../../utils/formatters';
@@ -61,21 +61,36 @@ export function DashboardPage() {
   const [activeTab, setActiveTab] = useState('overview'); // overview | financials | operations
   const [checklistDismissed, setChecklistDismissed] = useState(false);
 
-  const loadDashboard = async () => {
-    setLoading(true);
+  const lastDashFetchRef = useRef(0);
+
+  const loadDashboard = async ({ silent = false } = {}) => {
+    lastDashFetchRef.current = Date.now();
+    if (!silent) setLoading(true);
     setError(null);
     try {
       const res = await api.get('/analytics/dashboard');
       setData(res.data.data);
     } catch (err) {
-      setError(getErrorMessage(err, 'Failed to load dashboard'));
+      if (!silent) setError(getErrorMessage(err, 'Failed to load dashboard'));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     loadDashboard();
+    const onSync = () => loadDashboard({ silent: true });
+    const onFocus = () => {
+      if (Date.now() - lastDashFetchRef.current > 10000) {
+        loadDashboard({ silent: true });
+      }
+    };
+    window.addEventListener(DB_UPDATED_EVENT, onSync);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      window.removeEventListener(DB_UPDATED_EVENT, onSync);
+      window.removeEventListener('focus', onFocus);
+    };
   }, []);
 
   if (loading) {

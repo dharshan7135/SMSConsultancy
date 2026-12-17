@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Truck, CheckCircle2, XCircle, Eye, FileDown, Printer, ReceiptText } from 'lucide-react';
-import { api, getErrorMessage } from '../../services/api';
+import { api, getErrorMessage, DB_UPDATED_EVENT } from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
@@ -34,20 +34,27 @@ export function OnlineOrdersPage({ embedded = false }) {
   const [deliveryForm, setDeliveryForm] = useState({ deliveryPersonName: '', deliveryPersonPhone: '' });
   const [updating, setUpdating] = useState(false);
 
-  const loadOrders = async () => {
-    setLoading(true);
+  const loadOrders = async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
     try {
       const res = await api.get(`/online-orders?status=${statusFilter}&limit=50`);
       setOrders(res.data.data || []);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      if (!silent) toast.error(getErrorMessage(err));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     loadOrders();
+    const onSync = () => loadOrders({ silent: true });
+    window.addEventListener(DB_UPDATED_EVENT, onSync);
+    window.addEventListener('focus', onSync);
+    return () => {
+      window.removeEventListener(DB_UPDATED_EVENT, onSync);
+      window.removeEventListener('focus', onSync);
+    };
   }, [statusFilter]);
 
   const changeStatus = async (orderId, status, extra = {}) => {

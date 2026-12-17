@@ -1,4 +1,5 @@
-import { useEffect, useState, useMemo, useRef, useCallback } from 'react';
+import { useEffect, useState, useMemo, useRef, useCallback, useDeferredValue } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Search,
   Camera,
@@ -15,8 +16,9 @@ import {
   Split,
   CheckCircle2,
   ShoppingCart,
+  Eye,
 } from 'lucide-react';
-import { api, getErrorMessage } from '../../services/api';
+import { api, getErrorMessage, DB_UPDATED_EVENT } from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
@@ -41,6 +43,7 @@ export function PosPage() {
   const toast = useToast();
   const { hasPermission } = useAuth();
   const { t, productName, categoryName, unitCode } = useLanguage();
+  const navigate = useNavigate();
   const searchInputRef = useRef(null);
 
   const [products, setProducts] = useState([]);
@@ -70,8 +73,8 @@ export function PosPage() {
   // Completed Receipt modal
   const [completedSale, setCompletedSale] = useState(null);
 
-  const loadPosData = useCallback(async () => {
-    setLoading(true);
+  const loadPosData = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
     try {
       const [prodRes, catRes, custRes, setRes] = await Promise.all([
         api.get('/products?limit=250&isActive=true'),
@@ -84,14 +87,26 @@ export function PosPage() {
       setCustomers(custRes.data.data || []);
       setSettings(setRes.data.data);
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to initialize POS'));
+      if (!silent) toast.error(getErrorMessage(err, 'Failed to initialize POS'));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [toast]);
 
   useEffect(() => {
     loadPosData();
+    const onExternalSync = (e) => {
+      if (!e?.detail?.source || e.detail.source === 'storage' || e.detail.source === 'realtime') {
+        loadPosData({ silent: true });
+      }
+    };
+    const onFocus = () => loadPosData({ silent: true });
+    window.addEventListener(DB_UPDATED_EVENT, onExternalSync);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      window.removeEventListener(DB_UPDATED_EVENT, onExternalSync);
+      window.removeEventListener('focus', onFocus);
+    };
   }, [loadPosData]);
 
   const selectedCustomer = useMemo(
@@ -99,8 +114,10 @@ export function PosPage() {
     [customers, selectedCustomerId]
   );
 
+  const deferredSearch = useDeferredValue(search);
+
   const filteredProducts = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     return products.filter((p) => {
       if (selectedCategory && String(p.categoryId) !== String(selectedCategory)) return false;
       if (!q) return true;
@@ -111,7 +128,7 @@ export function PosPage() {
         (p.barcode || '').toLowerCase().includes(q)
       );
     });
-  }, [products, search, selectedCategory, productName]);
+  }, [products, deferredSearch, selectedCategory, productName]);
 
   const addToCart = useCallback((product) => {
     if (product.availableStock <= 0) {
@@ -382,7 +399,7 @@ export function PosPage() {
               No matching active products found.
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5 max-h-[calc(100vh-230px)] overflow-y-auto pr-1">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 gap-3 max-h-[calc(100vh-230px)] overflow-y-auto pr-1">
               {filteredProducts.map((p) => {
                 const out = p.availableStock <= 0;
                 const savings = Math.max(0, Number(p.mrp) - Number(p.sellingPrice));
@@ -393,7 +410,7 @@ export function PosPage() {
                     type="button"
                     disabled={out}
                     onClick={() => addToCart(p)}
-                    className={`erp-card p-3 text-left flex flex-col justify-between gap-2 transition-all hover:border-[var(--color-ink)] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                    className={`erp-card p-4 text-left flex flex-col justify-between gap-3 transition-all hover:border-[var(--color-ink)] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                       flashed ? 'animate-pos-flash' : ''
                     }`}
                   >
@@ -402,23 +419,35 @@ export function PosPage() {
                         <img
                           src={getProductImageUrl(p)}
                           alt={productName(p)}
-                          className="w-11 h-9 rounded object-cover border shrink-0"
+                          className="w-16 h-14 rounded object-cover border shrink-0"
                           style={{ borderColor: 'var(--color-border)' }}
                         />
-                        <span className="text-xs font-semibold leading-snug line-clamp-2 flex-1">{productName(p)}</span>
+                        <span className="text-sm font-semibold leading-snug line-clamp-2 flex-1">{productName(p)}</span>
                         <Badge tone={out ? 'danger' : p.isLowStock ? 'warning' : 'success'}>
                           {p.availableStock} {unitCode(p.unit)}
                         </Badge>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            navigate(`/products/${p.id}`);
+                          }}
+                          aria-label={`View details for ${productName(p)}`}
+                          className="p-1.5 rounded hover:bg-[var(--color-surface-hover)] cursor-pointer"
+                          style={{ borderColor: 'var(--color-border)', color: 'var(--color-ink-muted)' }}
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                        </button>
                       </div>
-                      <div className="mt-1 flex items-center gap-1.5 font-mono-num text-[11px]" style={{ color: 'var(--color-ink-muted)' }}>
+                      <div className="mt-1.5 flex items-center gap-1.5 font-mono-num text-sm" style={{ color: 'var(--color-ink-muted)' }}>
                         <span>{p.sku}</span>
                         <span>·</span>
                         <span>GST {p.taxRate}%</span>
                       </div>
                     </div>
-                    <div className="flex items-baseline justify-between pt-2 border-t" style={{ borderColor: 'var(--color-border)' }}>
+                    <div className="flex items-baseline justify-between pt-3 border-t" style={{ borderColor: 'var(--color-border)' }}>
                       <div className="flex items-baseline gap-1.5">
-                        <span className="font-mono-num text-sm font-bold" style={{ color: 'var(--color-ink)' }}>
+                        <span className="font-mono-num text-base font-bold" style={{ color: 'var(--color-ink)' }}>
                           {formatINR(p.sellingPrice)}
                         </span>
                         {savings > 0 && (

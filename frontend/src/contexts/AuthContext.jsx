@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { api } from '../services/api';
 
 const AuthContext = createContext(null);
@@ -37,16 +37,16 @@ export function AuthProvider({ children }) {
     refreshProfile();
   }, [refreshProfile]);
 
-  const login = async (email, password) => {
+  const login = useCallback(async (email, password) => {
     const res = await api.post('/auth/login', { email, password });
     const { token, user: profile } = res.data.data;
     localStorage.setItem('smartmart_staff_token', token);
     localStorage.setItem('smartmart_staff_user', JSON.stringify(profile));
     setUser(profile);
     return profile;
-  };
+  }, []);
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     try {
       await api.post('/auth/logout');
     } catch {
@@ -55,7 +55,7 @@ export function AuthProvider({ children }) {
     localStorage.removeItem('smartmart_staff_token');
     localStorage.removeItem('smartmart_staff_user');
     setUser(null);
-  };
+  }, []);
 
   const hasPermission = useCallback(
     (perm) => {
@@ -70,8 +70,13 @@ export function AuthProvider({ children }) {
     [user]
   );
 
+  const value = useMemo(
+    () => ({ user, loading, login, logout, hasPermission, refreshProfile }),
+    [user, loading, login, logout, hasPermission, refreshProfile]
+  );
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, hasPermission, refreshProfile }}>
+    <AuthContext.Provider value={value}>
       {children}
     </AuthContext.Provider>
   );

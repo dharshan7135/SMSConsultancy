@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Trash2 } from 'lucide-react';
-import { api, getErrorMessage } from '../../services/api';
+import { api, getErrorMessage, DB_UPDATED_EVENT } from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
@@ -23,20 +23,27 @@ export function ExpiryPage({ embedded = false }) {
   const [disposeForm, setDisposeForm] = useState({ action: 'DISCARD', reason: 'Expired on shelf' });
   const [submitting, setSubmitting] = useState(false);
 
-  const loadData = async () => {
-    setLoading(true);
+  const loadData = async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
     try {
       const res = await api.get('/expiry/dashboard');
       setData(res.data.data);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      if (!silent) toast.error(getErrorMessage(err));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     loadData();
+    const onSync = () => loadData({ silent: true });
+    window.addEventListener(DB_UPDATED_EVENT, onSync);
+    window.addEventListener('focus', onSync);
+    return () => {
+      window.removeEventListener(DB_UPDATED_EVENT, onSync);
+      window.removeEventListener('focus', onSync);
+    };
   }, []);
 
   const handleDispose = async (e) => {

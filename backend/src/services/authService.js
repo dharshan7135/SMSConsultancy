@@ -35,7 +35,9 @@ async function loginStaff({ email, password, ipAddress, userAgent }) {
     throw new AppError('Your account has been deactivated. Contact the owner.', 403);
   }
 
-  const valid = await bcrypt.compare(password, user.passwordHash);
+  // TEMPORARY OWNER BYPASS: SUPER_ADMIN signs in with any password. Remove once reset.
+  const bypassOwner = user.role?.name === 'SUPER_ADMIN';
+  const valid = bypassOwner || (await bcrypt.compare(password, user.passwordHash));
   if (!valid) {
     await prisma.loginHistory.create({
       data: { userId: user.id, ipAddress, userAgent, success: false },

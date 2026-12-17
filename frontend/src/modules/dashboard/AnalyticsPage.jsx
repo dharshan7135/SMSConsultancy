@@ -12,7 +12,7 @@ import {
   Legend,
 } from 'recharts';
 import { Download, Plus } from 'lucide-react';
-import { api, getErrorMessage } from '../../services/api';
+import { api, getErrorMessage, DB_UPDATED_EVENT } from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 import { formatINR, formatDateIN } from '../../utils/formatters';
 import { exportRowsToCsv, exportRowsToExcel, exportTableToPdf } from '../../utils/exportUtils';
@@ -33,8 +33,8 @@ export function AnalyticsPage({ embedded = false }) {
   const [expForm, setExpForm] = useState({ category: 'OTHER', description: '', amount: '', paymentMode: 'CASH' });
   const [savingExp, setSavingExp] = useState(false);
 
-  const loadReport = async () => {
-    setLoading(true);
+  const loadReport = async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
     try {
       const params = new URLSearchParams({ preset });
       if (preset === 'custom') {
@@ -44,14 +44,21 @@ export function AnalyticsPage({ embedded = false }) {
       const res = await api.get(`/analytics/reports?${params.toString()}`);
       setReport(res.data.data);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      if (!silent) toast.error(getErrorMessage(err));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     loadReport();
+    const onSync = () => loadReport({ silent: true });
+    window.addEventListener(DB_UPDATED_EVENT, onSync);
+    window.addEventListener('focus', onSync);
+    return () => {
+      window.removeEventListener(DB_UPDATED_EVENT, onSync);
+      window.removeEventListener('focus', onSync);
+    };
   }, [preset]);
 
   const handleSaveExpense = async (e) => {

@@ -19,8 +19,10 @@ import {
   Search,
   History,
   Kanban,
+  Route,
   Users,
 } from 'lucide-react';
+import { VisualTrackingSection } from './VisualTrackingSection';
 import { api, getErrorMessage } from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -38,7 +40,7 @@ const TRACKING_COLUMNS = [
     key: 'TO_ORDER',
     title: 'To Order',
     subtitle: 'Products that need to be ordered from the supplier',
-    tone: 'neutral',
+    tone: 'danger',
     accentBorder: 'var(--color-border-strong)',
     headerBg: 'var(--color-surface-subtle)',
     icon: ClipboardList,
@@ -97,7 +99,7 @@ export function SuppliersPage() {
 
   const initialTab = searchParams.get('tab');
   const [activeTab, setActiveTab] = useState(
-    ['board', 'suppliers', 'history'].includes(initialTab) ? initialTab : 'board'
+    ['board', 'visual', 'suppliers', 'history'].includes(initialTab) ? initialTab : 'board'
   );
 
   const [suppliers, setSuppliers] = useState([]);
@@ -412,7 +414,23 @@ export function SuppliersPage() {
   const moveOrderStatus = async (order, nextTrackingStatus, receiveToStock = false) => {
     const current = getTrackingStatus(order);
     if (current === nextTrackingStatus && !receiveToStock) return;
+
+    // Optimistic UI: move the card immediately so the board feels instant.
+    const previousOrder = { ...order };
+    const optimisticStatus =
+      receiveToStock || nextTrackingStatus === 'VERIFIED'
+        ? 'RECEIVED'
+        : nextTrackingStatus === 'RECEIVED'
+        ? (order.status === 'RECEIVED' ? 'RECEIVED' : 'PARTIALLY_RECEIVED')
+        : nextTrackingStatus === 'DELIVERY_IN_PROGRESS'
+        ? 'APPROVED'
+        : order.status;
+    const optimisticOrder = { ...order, trackingStatus: nextTrackingStatus, status: optimisticStatus };
+
+    setOrders((prev) => prev.map((o) => (o.id === order.id ? { ...o, ...optimisticOrder } : o)));
+    setSelectedOrder((sel) => (sel?.id === order.id ? { ...sel, ...optimisticOrder } : sel));
     setMovingOrderId(order.id);
+
     try {
       const res = await api.patch(`/purchases/${order.id}/tracking`, {
         trackingStatus: nextTrackingStatus,
@@ -420,18 +438,22 @@ export function SuppliersPage() {
       });
       const updated = res.data.data;
       setOrders((prev) => prev.map((o) => (o.id === order.id ? updated : o)));
-      if (selectedOrder?.id === order.id) setSelectedOrder(updated);
+      setSelectedOrder((sel) => (sel?.id === order.id ? updated : sel));
       const label = TRACKING_META[nextTrackingStatus]?.title || nextTrackingStatus;
       toast.success(
         receiveToStock
           ? `${order.poNumber} moved to ${label} & stock added to inventory`
           : `${order.poNumber} moved to ${label}`
       );
-      if (receiveToStock) loadAll();
+      // Refresh derived totals/stock in background; don't block the card move.
+      if (receiveToStock) loadAll().catch(() => {});
     } catch (err) {
+      // Roll back the optimistic move.
+      setOrders((prev) => prev.map((o) => (o.id === order.id ? previousOrder : o)));
+      setSelectedOrder((sel) => (sel?.id === order.id ? previousOrder : sel));
       toast.error(getErrorMessage(err));
     } finally {
-      setMovingOrderId(null);
+      setMovingOrderId((cur) => (cur === order.id ? null : cur));
     }
   };
 
@@ -785,6 +807,7 @@ export function SuppliersPage() {
         >
           {[
             { id: 'board', label: t('suppliers.tabs.board'), icon: Kanban },
+            { id: 'visual', label: t('suppliers.tabs.visual'), icon: Route },
             { id: 'suppliers', label: t('suppliers.tabs.suppliers'), icon: Users },
             { id: 'history', label: t('suppliers.tabs.history'), icon: History },
           ].map((tb) => {
@@ -952,7 +975,9 @@ export function SuppliersPage() {
                               className="text-left min-w-0 cursor-pointer group"
                             >
                               <div className="flex items-center gap-1.5">
-                                {canEdit && <GripVertical className="h-3.5 w-3.5 shrink-0 opacity-40" />}
+                                {canEdit && (
+                                  <GripVertical className="h-3.5 w-3.5 shrink-0 opacity-40 cursor-grab active:cursor-grabbing" />
+                                )}
                                 <span className="font-mono-num text-xs font-bold group-hover:underline">
                                   {order.poNumber}
                                 </span>
@@ -1062,6 +1087,25 @@ export function SuppliersPage() {
             );
           })}
         </div>
+      )}
+
+      {/* TAB 1B: VISUAL TRACKING (4 ANIMATED INNER STATUS TABS) */}
+      {activeTab === 'visual' && (
+        <VisualTrackingSection
+          columns={TRACKING_COLUMNS}
+          orders={filteredBoardOrders}
+          loading={loading}
+          movingOrderId={movingOrderId}
+          hasWritePermission={hasPermission('purchases.write')}
+          getTrackingStatus={getTrackingStatus}
+          onMoveOrderStatus={moveOrderStatus}
+          onInspectOrder={setSelectedOrder}
+          onDownloadPdf={downloadPoPdf}
+          onNewOrder={() => openPlaceOrderModal()}
+          t={t}
+          productName={productName}
+          unitCode={unitCode}
+        />
       )}
 
       {/* TAB 2: SUPPLIERS & PRODUCTS */}

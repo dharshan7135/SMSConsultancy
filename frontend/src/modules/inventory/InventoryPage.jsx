@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeftRight, ClipboardCheck, PlusCircle, ClockAlert } from 'lucide-react';
-import { api, getErrorMessage } from '../../services/api';
+import { api, getErrorMessage, DB_UPDATED_EVENT } from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
@@ -45,8 +45,8 @@ export function InventoryPage({ embedded = false }) {
   const [reconcileForm, setReconcileForm] = useState({ productId: '', physicalQty: '', reason: '' });
   const [saving, setSaving] = useState(false);
 
-  const loadData = async () => {
-    setLoading(true);
+  const loadData = async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
     try {
       const params = new URLSearchParams();
       if (search) params.set('search', search);
@@ -63,14 +63,21 @@ export function InventoryPage({ embedded = false }) {
       setDiscrepancies(discRes.data.data || []);
       setBatches(batchRes.data.data || []);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      if (!silent) toast.error(getErrorMessage(err));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     loadData();
+    const onSync = () => loadData({ silent: true });
+    window.addEventListener(DB_UPDATED_EVENT, onSync);
+    window.addEventListener('focus', onSync);
+    return () => {
+      window.removeEventListener(DB_UPDATED_EVENT, onSync);
+      window.removeEventListener('focus', onSync);
+    };
   }, [lowStockOnly, search]);
 
   const handleAdjust = async (e) => {

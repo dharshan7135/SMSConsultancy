@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, useMemo, useRef, useCallback } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ShoppingCart } from 'lucide-react';
-import { shopApi, getErrorMessage } from '../../services/api';
+import { shopApi, getErrorMessage, DB_UPDATED_EVENT } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useLanguage } from '../../contexts/LanguageContext';
@@ -139,8 +139,11 @@ export function StorefrontShell() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const loadCatalog = useCallback(async () => {
-    setLoading(true);
+  const lastCatalogFetchRef = useRef(0);
+
+  const loadCatalog = useCallback(async ({ silent = false } = {}) => {
+    lastCatalogFetchRef.current = Date.now();
+    if (!silent) setLoading(true);
     try {
       const res = await shopApi.get('/storefront/catalog');
       const data = res.data.data;
@@ -160,14 +163,22 @@ export function StorefrontShell() {
           .filter(Boolean)
       );
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to load store catalog'));
+      if (!silent) toast.error(getErrorMessage(err, 'Failed to load store catalog'));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [toast]);
 
   useEffect(() => {
     loadCatalog();
+    const onSync = () => loadCatalog({ silent: true });
+    const onFocus = () => {
+      if (Date.now() - lastCatalogFetchRef.current > 10000) {
+        loadCatalog({ silent: true });
+      }
+    };
+    window.addEventListener(DB_UPDATED_EVENT, onSync);
+    window.addEventListener('focus', onFocus);
     if (localStorage.getItem('smartmart_customer_token')) {
       shopApi
         .get('/storefront/me')
@@ -185,6 +196,10 @@ export function StorefrontShell() {
           }
         });
     }
+    return () => {
+      window.removeEventListener(DB_UPDATED_EVENT, onSync);
+      window.removeEventListener('focus', onFocus);
+    };
   }, [loadCatalog]);
 
   useEffect(() => {
@@ -433,6 +448,7 @@ export function StorefrontShell() {
     setMyOrders([]);
     setAddressId('');
     toast.info(lang === 'ta' ? 'வெளியேறிவிட்டீர்கள்' : 'Signed out');
+    navigate('/');
   };
 
   const loadMyOrders = async () => {
@@ -581,40 +597,69 @@ export function StorefrontShell() {
 
   const storePhoneClean = (catalog.store.phone || '9894010000').replace(/\D/g, '').slice(-10);
 
-  const value = {
-    catalog,
-    loading,
-    loadCatalog,
-    search,
-    setSearch,
-    selectedCat,
-    setSelectedCat,
-    inStockOnly,
-    setInStockOnly,
-    dealsOnly,
-    setDealsOnly,
-    sortBy,
-    setSortBy,
-    customer,
-    staffUser,
-    isAuthenticated,
-    baseShopPath,
-    cart,
-    cartQtyById,
-    cartSummary,
-    totalCartCount,
-    freeThreshold,
-    storePhoneClean,
-    wishlistIds,
-    toggleWishlist,
-    addToCart,
-    updateQty,
-    setCartOpen,
-    loadMyOrders,
-    openAuthModal,
-    openProductOrPromptLogin,
-    setAuthModalOpen,
-  };
+  const value = useMemo(
+    () => ({
+      catalog,
+      loading,
+      loadCatalog,
+      search,
+      setSearch,
+      selectedCat,
+      setSelectedCat,
+      inStockOnly,
+      setInStockOnly,
+      dealsOnly,
+      setDealsOnly,
+      sortBy,
+      setSortBy,
+      customer,
+      staffUser,
+      isAuthenticated,
+      baseShopPath,
+      cart,
+      cartQtyById,
+      cartSummary,
+      totalCartCount,
+      freeThreshold,
+      storePhoneClean,
+      wishlistIds,
+      toggleWishlist,
+      addToCart,
+      updateQty,
+      setCartOpen,
+      loadMyOrders,
+      openAuthModal,
+      openProductOrPromptLogin,
+      setAuthModalOpen,
+    }),
+    [
+      catalog,
+      loading,
+      loadCatalog,
+      search,
+      selectedCat,
+      inStockOnly,
+      dealsOnly,
+      sortBy,
+      customer,
+      staffUser,
+      isAuthenticated,
+      baseShopPath,
+      cart,
+      cartQtyById,
+      cartSummary,
+      totalCartCount,
+      freeThreshold,
+      storePhoneClean,
+      wishlistIds,
+      toggleWishlist,
+      addToCart,
+      updateQty,
+      loadMyOrders,
+      openAuthModal,
+      openProductOrPromptLogin,
+    ]
+  );
 
   return (
     <StorefrontContext.Provider value={value}>

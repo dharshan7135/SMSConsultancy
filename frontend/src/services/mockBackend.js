@@ -1,9 +1,21 @@
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
 import { buildInitialMockDb } from './mockSeedData.js';
 import { PRODUCT_TA } from '../i18n/catalogTa.js';
 import { APP_DEFAULTS, getCurrentYear } from '../config/constants.js';
 import { formatINR } from '../utils/formatters.js';
+
+let pdfLibsPromise = null;
+async function loadPdfLibs() {
+  if (!pdfLibsPromise) {
+    pdfLibsPromise = Promise.all([import('jspdf'), import('jspdf-autotable')]).then(
+      ([jsPdfMod, autoTableMod]) => ({
+        JsPdfCtor: jsPdfMod.default?.jsPDF || jsPdfMod.default || jsPdfMod.jsPDF,
+        autoTable: autoTableMod.default || autoTableMod,
+      })
+    );
+  }
+  return pdfLibsPromise;
+}
+import { TEMP_OWNER_BYPASS_ENABLED } from './tempOwnerBypass.js';
 
 const DB_STORAGE_KEY = 'smartmart_standalone_db_v1';
 
@@ -83,6 +95,21 @@ function defaultNotifSubtasks(category) {
 
 function pushInboxNotification(db, payload) {
   db.notifications = db.notifications || [];
+  // One health-scan summary per day; repeated scans refresh it instead of adding rows.
+  if (payload.category === 'SYSTEM_SCAN') {
+    const today = new Date().toISOString().slice(0, 10);
+    const existing = db.notifications.find(
+      (n) => n.category === 'SYSTEM_SCAN' && String(n.createdAt || '').slice(0, 10) === today
+    );
+    if (existing) {
+      existing.title = payload.title;
+      existing.message = payload.message;
+      existing.severity = payload.severity || existing.severity;
+      existing.isRead = false;
+      existing.createdAt = new Date().toISOString();
+      return existing;
+    }
+  }
   if (payload.entityType && payload.entityId && payload.category !== 'BILL') {
     const existing = db.notifications.find(
       (n) => n.category === payload.category && n.entityType === payload.entityType && n.entityId === payload.entityId && !n.isCompleted
@@ -259,32 +286,45 @@ function ensureDbMigrations(db) {
       });
     }
   }
-  // Ensure existing products have rack & rackNo placeholders
+  // Ensure existing products have rack & rackNo placeholders (standalone) or preserve DB position
   if (Array.isArray(db.products)) {
-    const catNameById = new Map((db.categories || []).map((c) => [c.id, c.name]));
-    const catRack = {
-      'Dairy Products': 1,
-      'Oil and Ghee': 2,
-      Spices: 3,
-      'Rice and Grains': 4,
-      'Pulses & Lentils': 5,
-      Snacks: 6,
-      Beverages: 7,
-      'Personal Care': 8,
-      'Household Items': 9,
-      'Cleaning Products': 10,
-    };
-    const catSeq = new Map();
-    db.products.forEach((p) => {
-      const cname = catNameById.get(p.categoryId) || '';
-      const rNum = catRack[cname] || ((Number(p.categoryId || 1) % 10) || 1);
-      const seq = (catSeq.get(rNum) || 0) + 1;
-      catSeq.set(rNum, seq);
-      if (!p.rack) p.rack = `Rack ${rNum}`;
-      if (!p.rackNo) p.rackNo = `${rNum}${String(seq).padStart(2, '0')}`;
-    });
+    if (disableLocalStorage) {
+      db.products.forEach((p) => {
+        if (!p.rack && p.position) p.rack = p.position;
+      });
+    } else {
+      const catNameById = new Map((db.categories || []).map((c) => [c.id, c.name]));
+      const catRack = {
+        'Dairy Products': 1,
+        'Oil and Ghee': 2,
+        Spices: 3,
+        'Rice and Grains': 4,
+        'Pulses & Lentils': 5,
+        Snacks: 6,
+        Beverages: 7,
+        'Personal Care': 8,
+        'Household Items': 9,
+        'Cleaning Products': 10,
+      };
+      const catSeq = new Map();
+      db.products.forEach((p) => {
+        const cname = catNameById.get(p.categoryId) || '';
+        const rNum = catRack[cname] || ((Number(p.categoryId || 1) % 10) || 1);
+        const seq = (catSeq.get(rNum) || 0) + 1;
+        catSeq.set(rNum, seq);
+        if (!p.rack) p.rack = `Rack ${rNum}`;
+        if (!p.rackNo) p.rackNo = `${rNum}${String(seq).padStart(2, '0')}`;
+      });
+    }
   }
-  // Ensure Employee Tracking arrays exist (attendance, payroll, work logs)
+  // Ensure Employee Tracking & Quotations arrays exist
+  if (disableLocalStorage) {
+    if (!Array.isArray(db.employeeAttendance)) db.employeeAttendance = [];
+    if (!Array.isArray(db.employeePayroll)) db.employeePayroll = [];
+    if (!Array.isArray(db.employeeWorkLogs)) db.employeeWorkLogs = [];
+    if (!Array.isArray(db.quotations)) db.quotations = [];
+    return db;
+  }
   const todayKey = new Date().toISOString().slice(0, 10);
   const monthKey = todayKey.slice(0, 7);
   if (!Array.isArray(db.employeeAttendance)) {
@@ -764,9 +804,8 @@ function updateCustomerLoyaltyTier(la) {
   else la.tier = 'BRONZE';
 }
 
-const JsPdfCtor = jsPDF?.jsPDF || jsPDF;
-
-function buildSalePdfBlob(db, sale) {
+async function buildSalePdfBlob(db, sale) {
+  const { JsPdfCtor, autoTable } = await loadPdfLibs();
   const fullSale = buildSaleResponse(db, sale);
   const items = fullSale.items || [];
   const pageHeight = Math.max(210, 155 + items.length * 14);
@@ -909,7 +948,8 @@ function buildSalePdfBlob(db, sale) {
   return doc.output('blob');
 }
 
-function buildPoPdfBlob(db, po) {
+async function buildPoPdfBlob(db, po) {
+  const { JsPdfCtor, autoTable } = await loadPdfLibs();
   const fullPo = buildPoResponse(db, po);
   const doc = new JsPdfCtor();
   doc.setFontSize(15);
@@ -1563,7 +1603,7 @@ function parseBody(config) {
   return config.data;
 }
 
-function dispatchRequest(config) {
+async function dispatchRequest(config) {
   const db = loadDb();
   const method = (config.method || 'GET').toUpperCase();
   const { path, query } = normalizePath(config);
@@ -1579,7 +1619,10 @@ function dispatchRequest(config) {
     const user = db.users.find(
       (u) => u.email.toLowerCase() === identifier || (empMatch && u.id === empMatch.userId)
     );
-    if (!user || user.password !== password) {
+    const userRole = user && (db.roles || []).find((r) => r.id === user.roleId);
+    // TEMPORARY OWNER BYPASS: SUPER_ADMIN signs in with any password.
+    const bypassOwner = Boolean(TEMP_OWNER_BYPASS_ENABLED && userRole?.name === 'SUPER_ADMIN');
+    if (!user || (!bypassOwner && user.password !== password)) {
       throw new HttpError(401, 'Invalid Employee ID, email, or password.');
     }
     if (!user.isActive) {
@@ -1617,8 +1660,10 @@ function dispatchRequest(config) {
   // ================= NOTIFICATIONS =================
   if (method === 'GET' && path === '/notifications') {
     requireStaff(db, config);
-    const items = [...db.notifications].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-    const unreadCount = items.filter((n) => !n.isRead && !n.isCompleted).length;
+    const sorted = [...db.notifications].sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    const unreadCount = sorted.filter((n) => !n.isRead && !n.isCompleted).length;
+    // Keep the inbox bounded; scans can otherwise grow this list indefinitely.
+    const items = sorted.slice(0, 100);
     return { success: true, data: { items, unreadCount } };
   }
 
@@ -2135,6 +2180,9 @@ function dispatchRequest(config) {
       hsnCode: body.hsnCode || '',
       rack: body.rack ? String(body.rack).trim() : '',
       rackNo: body.rackNo ? String(body.rackNo).trim() : '',
+      position: body.position !== undefined
+        ? (body.position ? String(body.position).trim() : null)
+        : (body.rack ? (body.rackNo ? `${String(body.rack).trim()} (${String(body.rackNo).trim()})` : String(body.rack).trim()) : null),
       minStockLevel: Number(body.minStockLevel || 10),
       imageUrl: body.imageUrl || null,
       trackExpiry: Boolean(body.trackExpiry ?? true),
@@ -2219,6 +2267,15 @@ function dispatchRequest(config) {
       hsnCode: body.hsnCode ?? prod.hsnCode,
       rack: body.rack !== undefined ? String(body.rack).trim() : (prod.rack || ''),
       rackNo: body.rackNo !== undefined ? String(body.rackNo).trim() : (prod.rackNo || ''),
+      position: body.position !== undefined
+        ? (body.position ? String(body.position).trim() : null)
+        : (body.rack !== undefined || body.rackNo !== undefined)
+        ? (() => {
+            const nextRack = body.rack !== undefined ? String(body.rack).trim() : (prod.rack || '');
+            const nextRackNo = body.rackNo !== undefined ? String(body.rackNo).trim() : (prod.rackNo || '');
+            return nextRack ? (nextRackNo ? `${nextRack} (${nextRackNo})` : nextRack) : null;
+          })()
+        : prod.position,
       minStockLevel: body.minStockLevel !== undefined ? Number(body.minStockLevel) : prod.minStockLevel,
       imageUrl: body.imageUrl !== undefined ? body.imageUrl || null : prod.imageUrl,
       trackExpiry: body.trackExpiry ?? prod.trackExpiry,
@@ -4423,6 +4480,7 @@ function dispatchRequest(config) {
       ? `${custAddrObj.line1 || ''}, ${custAddrObj.city || ''}, ${custAddrObj.state || ''} ${custAddrObj.pincode || ''}`.trim()
       : `${db.settings.address || '116/106, UDUMALAI ROAD, DHARAPURAM'}`;
 
+    const { JsPdfCtor, autoTable } = await loadPdfLibs();
     const doc = new JsPdfCtor({ unit: 'mm', format: 'a4' });
     const pageW = 210;
     const margin = 12;
@@ -4878,9 +4936,9 @@ function dispatchRequest(config) {
 
 export async function mockApiAdapter(config) {
   return new Promise((resolve, reject) => {
-    setTimeout(() => {
+    setTimeout(async () => {
       try {
-        const result = dispatchRequest(config);
+        const result = await dispatchRequest(config);
         resolve({
           data: result,
           status: 200,

@@ -80,7 +80,7 @@ export function StorefrontFooter({ store, freeThreshold, storePhoneClean, onOpen
             >
               <PhoneCall className="h-3 w-3" /> {t('shop.whatsappDesk')}
             </a>
-            <Link to="/login" className="inline-flex items-center gap-1 hover:underline" style={{ color: 'var(--color-ink-muted)' }}>
+            <Link to="/" className="inline-flex items-center gap-1 hover:underline" style={{ color: 'var(--color-ink-muted)' }}>
               {t('shop.staffErp')} <ArrowRight className="h-3 w-3" />
             </Link>
           </div>

@@ -64,6 +64,16 @@ npm test
 - **Staff ERP (`/login`)**: `owner@srimurugan.in` / `Password@123`
 - **Customer Storefront (`/shop`)**: `9894010001` / `Customer@123`
 
+> **TEMPORARY OWNER BYPASS (remove before going live):** the hosted SUPER_ADMIN
+> account is currently `dharshan` (not `owner@srimurugan.in`) and its saved
+> password is unknown. Until it is reset, sign in with any of `dharshan`,
+> `owner@srimurugan.in`, or `EMP-001` and **any password**. The bypass lives in
+> `frontend/src/services/tempOwnerBypass.js`, `frontend/src/services/supabaseAdapter.js`,
+> `frontend/src/services/mockBackend.js`, `backend/src/supabase/supabaseApi.js`,
+> `backend/supabase/functions/smartmart-api/index.ts`, and
+> `backend/src/services/authService.js`. Delete those changes once the real
+> password is restored.
+
 ---
 
 ## Deploying Frontend + Supabase Backend to Netlify

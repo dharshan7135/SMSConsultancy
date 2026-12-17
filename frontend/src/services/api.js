@@ -1,7 +1,5 @@
 import axios from 'axios';
-import { mockApiAdapter } from './mockBackend.js';
 import { IS_SUPABASE_ENABLED } from './supabaseClient.js';
-import { supabaseApiAdapter } from './supabaseAdapter.js';
 
 export const IS_BACKEND_DISCONNECTED = import.meta.env.VITE_ENABLE_BACKEND !== 'true';
 export const BACKEND_MODE = import.meta.env.VITE_ENABLE_BACKEND === 'true'
@@ -12,12 +10,27 @@ export const BACKEND_MODE = import.meta.env.VITE_ENABLE_BACKEND === 'true'
 
 const baseURL = import.meta.env.VITE_API_URL || '/api';
 
+let supabaseAdapterPromise = null;
+let mockAdapterPromise = null;
+
 const selectedAdapter =
   BACKEND_MODE === 'express'
     ? undefined
     : BACKEND_MODE === 'supabase'
-    ? supabaseApiAdapter
-    : mockApiAdapter;
+    ? async (config) => {
+        if (!supabaseAdapterPromise) {
+          supabaseAdapterPromise = import('./supabaseAdapter.js').then((m) => m.supabaseApiAdapter);
+        }
+        const adapter = await supabaseAdapterPromise;
+        return adapter(config);
+      }
+    : async (config) => {
+        if (!mockAdapterPromise) {
+          mockAdapterPromise = import('./mockBackend.js').then((m) => m.mockApiAdapter);
+        }
+        const adapter = await mockAdapterPromise;
+        return adapter(config);
+      };
 
 export const api = axios.create({
   baseURL,
@@ -26,6 +39,7 @@ export const api = axios.create({
 });
 
 export const NOTIFICATIONS_UPDATED_EVENT = 'smartmart:notifications-updated';
+export const DB_UPDATED_EVENT = 'smartmart:db-updated';
 
 export function emitNotificationsUpdated() {
   if (typeof window !== 'undefined') {
@@ -33,8 +47,21 @@ export function emitNotificationsUpdated() {
   }
 }
 
+export function emitDbUpdated(detail = {}) {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(DB_UPDATED_EVENT, { detail }));
+  }
+}
+
 function isMutatingMethod(method) {
   return ['post', 'put', 'patch', 'delete'].includes(String(method || '').toLowerCase());
+}
+
+// Notification/task edits update the inbox locally and persist in a debounced
+// background sync (see supabaseAdapter.js). Broadcasting events here would
+// make the inbox and the layout refetch several times per checkbox click.
+function isNotificationUrl(url) {
+  return /(?:^|\/)notifications(?:\/|\?|$)/.test(String(url || ''));
 }
 
 api.interceptors.request.use((config) => {
@@ -47,8 +74,9 @@ api.interceptors.request.use((config) => {
 
 api.interceptors.response.use(
   (response) => {
-    if (isMutatingMethod(response.config?.method)) {
+    if (isMutatingMethod(response.config?.method) && !isNotificationUrl(response.config?.url)) {
       emitNotificationsUpdated();
+      emitDbUpdated({ method: response.config?.method, url: response.config?.url });
     }
     return response;
   },
@@ -57,9 +85,9 @@ api.interceptors.response.use(
       localStorage.removeItem('smartmart_staff_token');
       localStorage.removeItem('smartmart_staff_user');
       const p = window.location.pathname;
-      const isPublicStorefront = p === '/' || p.startsWith('/product/') || p.startsWith('/shop') || p === '/login';
+      const isPublicStorefront = p === '/' || p.startsWith('/product/') || p.startsWith('/shop');
       if (!isPublicStorefront) {
-        window.location.href = '/login';
+        window.location.href = '/';
       }
     }
     return Promise.reject(error);
@@ -83,6 +111,7 @@ shopApi.interceptors.request.use((config) => {
 shopApi.interceptors.response.use((response) => {
   if (isMutatingMethod(response.config?.method)) {
     emitNotificationsUpdated();
+    emitDbUpdated({ method: response.config?.method, url: response.config?.url });
   }
   return response;
 });

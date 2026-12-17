@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, MapPin } from 'lucide-react';
 import { api, getErrorMessage } from '../../services/api';
 import { formatINR, formatDateIN, formatDateTimeIN } from '../../utils/formatters';
+import { getProductImageUrl } from '../../utils/productImages';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
@@ -39,11 +40,26 @@ export function ProductDetailPage() {
         title={product.name}
         subtitle={`${product.category?.name || ''} · ${product.brand?.name || 'House Brand'} · Barcode: ${product.barcode || 'Unassigned'}`}
         actions={
-          <Link to="/products">
-            <Button variant="secondary" size="sm"><ArrowLeft className="h-3.5 w-3.5" /> Back to Catalog</Button>
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link to={`/inventory?tab=racks&locate=${encodeURIComponent(product.name)}`}>
+              <Button variant="secondary" size="sm"><MapPin className="h-3.5 w-3.5" /> Locate on Rack Map</Button>
+            </Link>
+            <Link to="/products">
+              <Button variant="secondary" size="sm"><ArrowLeft className="h-3.5 w-3.5" /> Back to Catalog</Button>
+            </Link>
+          </div>
         }
       />
+
+      {/* Product Image */}
+      <div className="erp-card p-4 flex items-center justify-center min-h-[200px]">
+        <img
+          src={getProductImageUrl(product)}
+          alt={product.name}
+          className="max-w-full max-h-[300px] rounded-xl border object-contain shadow-sm"
+          style={{ borderColor: 'var(--color-border)' }}
+        />
+      </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         <div className="erp-card p-3.5">

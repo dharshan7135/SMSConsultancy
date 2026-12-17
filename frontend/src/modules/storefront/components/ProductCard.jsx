@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Plus, ArrowUpRight, Lock } from 'lucide-react';
 import { useLanguage } from '../../../contexts/LanguageContext';
 import { formatINR } from '../../../utils/formatters';
@@ -6,7 +7,7 @@ import { Button } from '../../../components/ui/Button';
 import { Badge } from '../../../components/ui/Badge';
 import { QuantityStepper } from './QuantityStepper';
 
-export function ProductCard({ product, inCartQty, isAuthenticated, onOpenProduct, onAddToCart, onUpdateQty }) {
+export const ProductCard = memo(function ProductCard({ product, inCartQty, isAuthenticated, onOpenProduct, onAddToCart, onUpdateQty }) {
   const { t, lang, productName, categoryName, brandName, unitCode } = useLanguage();
 
   const mrp = Number(product.mrp || 0);
@@ -17,7 +18,7 @@ export function ProductCard({ product, inCartQty, isAuthenticated, onOpenProduct
 
   return (
     <article
-      className="erp-card p-3.5 sm:p-4 flex flex-col justify-between gap-3 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md group"
+      className="erp-card cv-card p-5 sm:p-6 flex flex-col justify-between gap-5 transition-shadow duration-200 hover:shadow-md group"
     >
       <div>
         {/* Product Artwork Container (checks login before opening product detail page) */}
@@ -35,7 +36,7 @@ export function ProductCard({ product, inCartQty, isAuthenticated, onOpenProduct
             src={getProductImageUrl(product)}
             alt={productName(product)}
             loading="lazy"
-            className={`w-full h-40 object-cover transition-transform duration-300 group-hover:scale-105 ${
+            className={`w-full h-52 object-cover transition-transform duration-300 group-hover:scale-105 ${
               !product.inStock ? 'opacity-55 grayscale-[35%]' : ''
             }`}
           />
@@ -54,7 +55,7 @@ export function ProductCard({ product, inCartQty, isAuthenticated, onOpenProduct
               </span>
             ) : (
               <span
-                className="text-[10px] font-bold uppercase tracking-wider truncate px-2 py-0.5 rounded-md border backdrop-blur-sm"
+                className="text-[10px] font-bold uppercase tracking-wider truncate px-2 py-0.5 rounded-md border"
                 style={{
                   backgroundColor: 'var(--color-surface)',
                   borderColor: 'var(--color-border)',
@@ -108,7 +109,7 @@ export function ProductCard({ product, inCartQty, isAuthenticated, onOpenProduct
         </div>
 
         {/* Product Title */}
-        <h3 className="font-semibold text-sm leading-snug mt-1">
+        <h3 className="font-semibold text-base leading-snug mt-1.5">
           <button
             type="button"
             onClick={() => onOpenProduct?.(product)}
@@ -125,11 +126,11 @@ export function ProductCard({ product, inCartQty, isAuthenticated, onOpenProduct
 
       {/* Price & Cart Controls */}
       <div
-        className="flex items-center justify-between gap-2 pt-3 border-t"
+        className="flex items-center justify-between gap-3 pt-4 border-t"
         style={{ borderColor: 'var(--color-border)' }}
       >
         <div className="min-w-0">
-          <div className="font-mono-num text-base font-bold leading-tight" style={{ color: 'var(--color-ink)' }}>
+          <div className="font-mono-num text-lg font-bold leading-tight" style={{ color: 'var(--color-ink)' }}>
             {formatINR(price)}
           </div>
           <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
@@ -161,4 +162,4 @@ export function ProductCard({ product, inCartQty, isAuthenticated, onOpenProduct
       </div>
     </article>
   );
-}
+});

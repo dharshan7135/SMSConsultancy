@@ -22,7 +22,7 @@ const STATUS_TONE = {
 };
 
 const TRACKING_LABEL = {
-  TO_ORDER: { label: 'To Order', tone: 'neutral' },
+  TO_ORDER: { label: 'To Order', tone: 'danger' },
   DELIVERY_IN_PROGRESS: { label: 'Delivery in Progress', tone: 'warning' },
   RECEIVED: { label: 'Received', tone: 'info' },
   VERIFIED: { label: 'Verified', tone: 'success' },

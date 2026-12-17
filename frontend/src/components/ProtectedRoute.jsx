@@ -13,7 +13,7 @@ export function ProtectedRoute({ children, permission }) {
   }
 
   if (!user) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/" replace />;
   }
 
   if (permission && !hasPermission(permission)) {

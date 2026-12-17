@@ -125,7 +125,11 @@ export function ErpLayout() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  const lastNotifFetchRef = useRef(0);
+  const notifRefreshTimerRef = useRef(null);
+
   const fetchNotifications = async () => {
+    lastNotifFetchRef.current = Date.now();
     try {
       const res = await api.get('/notifications');
       setNotifications(res.data.data.items || []);
@@ -138,17 +142,28 @@ export function ErpLayout() {
   useEffect(() => {
     fetchNotifications();
     const onRefresh = () => {
-      fetchNotifications();
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (notifRefreshTimerRef.current) clearTimeout(notifRefreshTimerRef.current);
+      notifRefreshTimerRef.current = setTimeout(() => {
+        notifRefreshTimerRef.current = null;
+        fetchNotifications();
+      }, 350);
+    };
+    const onFocus = () => {
+      if (Date.now() - lastNotifFetchRef.current > 15000) {
+        fetchNotifications();
+      }
     };
     window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, onRefresh);
-    window.addEventListener('focus', onRefresh);
+    window.addEventListener('focus', onFocus);
     window.addEventListener('storage', onRefresh);
-    const pollId = setInterval(fetchNotifications, 15000);
+    const pollId = setInterval(fetchNotifications, 60000);
     return () => {
       window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, onRefresh);
-      window.removeEventListener('focus', onRefresh);
+      window.removeEventListener('focus', onFocus);
       window.removeEventListener('storage', onRefresh);
       clearInterval(pollId);
+      if (notifRefreshTimerRef.current) clearTimeout(notifRefreshTimerRef.current);
     };
   }, []);
 
@@ -757,7 +772,7 @@ export function ErpLayout() {
                     onClick={async () => {
                       setProfileOpen(false);
                       await logout();
-                      navigate('/login');
+                      navigate('/');
                     }}
                     className="w-full flex items-center gap-2 px-3 py-2 text-xs hover:bg-[var(--color-surface-hover)] cursor-pointer"
                     style={{ color: 'var(--color-danger)' }}

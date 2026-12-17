@@ -12,7 +12,6 @@ import { getLockoutState, LOCKOUT_EVENT } from './utils/authLockout';
 const lazyPage = (importer, exportName) =>
   lazy(() => importer().then((m) => ({ default: m[exportName] })));
 
-const LoginPage = lazyPage(() => import('./pages/LoginPage'), 'LoginPage');
 const StorefrontShell = lazyPage(() => import('./modules/storefront/StorefrontShell'), 'StorefrontShell');
 const StorefrontPage = lazyPage(() => import('./modules/storefront/StorefrontPage'), 'StorefrontPage');
 const StorefrontProductPage = lazyPage(() => import('./modules/storefront/StorefrontProductPage'), 'StorefrontProductPage');
@@ -59,10 +58,9 @@ export default function App() {
           {lockoutState.locked ? (
             <WebsiteLockedScreen lockoutState={lockoutState} />
           ) : (
-            <BrowserRouter>
+            <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
               <Suspense fallback={<RouteLoader />}>
                 <Routes>
-                  <Route path="/login" element={<LoginPage />} />
                   <Route path="/" element={<StorefrontShell />}>
                     <Route index element={<StorefrontPage />} />
                     <Route path="product/:id" element={<StorefrontProductPage />} />
@@ -87,6 +85,7 @@ export default function App() {
                     <Route path="products" element={<ProtectedRoute permission="products.view"><StockInventoryPage defaultTab="products" /></ProtectedRoute>} />
                     <Route path="products/:id" element={<ProtectedRoute permission="products.view"><ProductDetailPage /></ProtectedRoute>} />
                     <Route path="inventory" element={<ProtectedRoute permission="inventory.view"><StockInventoryPage defaultTab="products" /></ProtectedRoute>} />
+                    <Route path="racks" element={<ProtectedRoute permission="inventory.view"><StockInventoryPage defaultTab="racks" /></ProtectedRoute>} />
                     <Route path="categories" element={<ProtectedRoute permission="products.view"><StockInventoryPage defaultTab="categories" /></ProtectedRoute>} />
                     <Route path="expiry" element={<ProtectedRoute permission="inventory.view"><StockInventoryPage defaultTab="expiry" /></ProtectedRoute>} />
                     <Route path="suppliers" element={<ProtectedRoute permission="suppliers.view"><SuppliersPage /></ProtectedRoute>} />

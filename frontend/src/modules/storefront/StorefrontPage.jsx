@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useDeferredValue, useMemo, useRef } from 'react';
 import { PackageSearch } from 'lucide-react';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { Button } from '../../components/ui/Button';
@@ -59,8 +59,10 @@ export function StorefrontPage() {
       .slice(0, 8);
   }, [catalog.products]);
 
+  const deferredSearch = useDeferredValue(search);
+
   const filteredProducts = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     const list = catalog.products.filter((p) => {
       if (selectedCat && String(p.categoryId) !== String(selectedCat)) return false;
       if (inStockOnly && !p.inStock) return false;
@@ -92,7 +94,7 @@ export function StorefrontPage() {
       return [...list].sort((a, b) => productName(a).localeCompare(productName(b)));
     }
     return list;
-  }, [catalog.products, search, selectedCat, inStockOnly, dealsOnly, sortBy, productName, categoryName, brandName]);
+  }, [catalog.products, deferredSearch, selectedCat, inStockOnly, dealsOnly, sortBy, productName, categoryName, brandName]);
 
   const hasActiveFilters = Boolean(search.trim() || selectedCat || inStockOnly || dealsOnly || sortBy !== 'featured');
 
@@ -164,7 +166,7 @@ export function StorefrontPage() {
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 2xl:grid-cols-4 gap-6">
             {filteredProducts.map((p) => (
               <ProductCard
                 key={p.id}

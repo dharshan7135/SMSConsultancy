@@ -45,8 +45,9 @@ export function StorefrontHeader({
   const [secretOpen, setSecretOpen] = useState(false);
 
   return (
-    <header
-      className="sticky top-0 z-30 border-b backdrop-blur-md"
+    <>
+      <header
+        className="sticky top-0 z-30 border-b"
       style={{
         backgroundColor: 'var(--color-surface)',
         borderColor: 'var(--color-border)',
@@ -90,7 +91,7 @@ export function StorefrontHeader({
               <PhoneCall className="h-3 w-3" /> {t('shop.whatsappDesk')}
             </a>
             <Link
-              to={staffUser ? getStaffHomeRoute(staffUser) : '/login'}
+              to={staffUser ? getStaffHomeRoute(staffUser) : '/'}
               className="inline-flex items-center gap-1 font-medium text-white/85 hover:text-white transition-colors"
             >
               <ArrowLeft className="h-3 w-3" />{' '}
@@ -224,7 +225,8 @@ export function StorefrontHeader({
           </Button>
         </div>
       </div>
-      <SecretOtpDialModal open={secretOpen} onClose={() => setSecretOpen(false)} />
     </header>
+    <SecretOtpDialModal open={secretOpen} onClose={() => setSecretOpen(false)} />
+  </>
   );
 }

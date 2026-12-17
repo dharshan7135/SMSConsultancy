@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
 import { TRANSLATIONS } from '../i18n/translations';
 import {
   getProductDisplayName,
@@ -65,20 +65,23 @@ export function LanguageProvider({ children }) {
   const brandName = useCallback((b) => getBrandDisplayName(b, lang), [lang]);
   const unitCode = useCallback((u) => getUnitDisplayCode(u, lang), [lang]);
 
+  const value = useMemo(
+    () => ({
+      lang,
+      setLang,
+      toggleLang,
+      isTamil: lang === 'ta',
+      t,
+      productName,
+      categoryName,
+      brandName,
+      unitCode,
+    }),
+    [lang, setLang, toggleLang, t, productName, categoryName, brandName, unitCode]
+  );
+
   return (
-    <LanguageContext.Provider
-      value={{
-        lang,
-        setLang,
-        toggleLang,
-        isTamil: lang === 'ta',
-        t,
-        productName,
-        categoryName,
-        brandName,
-        unitCode,
-      }}
-    >
+    <LanguageContext.Provider value={value}>
       {children}
     </LanguageContext.Provider>
   );

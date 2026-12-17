@@ -362,3 +362,44 @@ textarea:focus-visible {
 .glassy-chamfer-card input::placeholder {
   color: rgba(203, 213, 225, 0.55) !important;
 }
+
+.cv-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 290px;
+}
+
+/* Visual Tracking — Pipeline, Status Transitions & PO Cards (no animations) */
+
+.vt-accordion-grid {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms ease;
+  opacity: 0;
+}
+
+.vt-accordion-grid[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.vt-accordion-inner {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vt-panel-enter-right,
+  .vt-panel-enter-left,
+  .vt-card-stagger,
+  .vt-card-exit-right,
+  .vt-card-exit-left,
+  .vt-truck-cruise,
+  .vt-beam-shimmer,
+  .vt-pulse-ring,
+  .vt-transit-glide,
+  .vt-tab-receive-glow {
+    animation: none !important;
+  }
+  .vt-accordion-grid {
+    transition: none !important;
+  }
+}

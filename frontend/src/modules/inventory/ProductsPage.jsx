@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Plus, Upload, Download, Edit2, Trash2, Eye, Sparkles, LayoutGrid, List } from 'lucide-react';
-import { api, getErrorMessage } from '../../services/api';
+import { Plus, Upload, Download, Edit2, Trash2, Eye, Sparkles, LayoutGrid, List, ChevronLeft, ChevronRight } from 'lucide-react';
+import { api, getErrorMessage, DB_UPDATED_EVENT } from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
@@ -92,8 +92,8 @@ export function ProductsPage({ embedded = false }) {
     }
   };
 
-  const loadProducts = async () => {
-    setLoading(true);
+  const loadProducts = async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
     setError(null);
     try {
       const params = new URLSearchParams({ page: String(filters.page), limit: '20' });
@@ -104,9 +104,9 @@ export function ProductsPage({ embedded = false }) {
       setProducts(res.data.data || []);
       setMeta(res.data.meta);
     } catch (err) {
-      setError(getErrorMessage(err));
+      if (!silent) setError(getErrorMessage(err));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
@@ -122,6 +122,13 @@ export function ProductsPage({ embedded = false }) {
 
   useEffect(() => {
     loadProducts();
+    const onSync = () => loadProducts({ silent: true });
+    window.addEventListener(DB_UPDATED_EVENT, onSync);
+    window.addEventListener('focus', onSync);
+    return () => {
+      window.removeEventListener(DB_UPDATED_EVENT, onSync);
+      window.removeEventListener('focus', onSync);
+    };
   }, [filters]);
 
   const openCreate = () => {
@@ -535,48 +542,80 @@ export function ProductsPage({ embedded = false }) {
       )}
 
       {viewMode === 'grid' && !loading && !error ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
-          {products.map((p) => (
-            <div key={p.id} className="erp-card p-4 flex flex-col justify-between gap-3">
-              <div>
-                <div className="relative rounded-lg overflow-hidden border mb-2.5" style={{ borderColor: 'var(--color-border)' }}>
-                  <img
-                    src={getProductImageUrl(p)}
-                    alt={productName(p)}
-                    className="w-full h-28 object-cover"
-                  />
-                  <div className="absolute top-1.5 right-1.5">
-                    <Badge tone={p.availableStock === 0 ? 'danger' : p.isLowStock ? 'warning' : 'success'}>
-                      {p.availableStock} {unitCode(p.unit)}
-                    </Badge>
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {products.map((p) => (
+              <div key={p.id} className="erp-card p-5 sm:p-6 flex flex-col justify-between gap-5">
+                <div>
+                  <div className="relative rounded-lg overflow-hidden border mb-2.5" style={{ borderColor: 'var(--color-border)' }}>
+                    <img
+                      src={getProductImageUrl(p)}
+                      alt={productName(p)}
+                      className="w-full h-52 object-cover"
+                    />
+                    <div className="absolute top-1.5 right-1.5">
+                      <Badge tone={p.availableStock === 0 ? 'danger' : p.isLowStock ? 'warning' : 'success'}>
+                        {p.availableStock} {unitCode(p.unit)}
+                      </Badge>
+                    </div>
+                  </div>
+                  <span className="text-[11px] font-semibold" style={{ color: 'var(--color-ink-muted)' }}>
+                    {categoryName(p.category) || (lang === 'ta' ? 'வகை இல்லை' : 'Uncategorized')}
+                  </span>
+                  <Link to={`/products/${p.id}`} className="block font-semibold text-base mt-1 hover:underline">
+                    {productName(p)}
+                  </Link>
+                  <div className="font-mono-num text-[11px] mt-0.5" style={{ color: 'var(--color-ink-muted)' }}>
+                    {p.sku} · GST {p.taxRate}%
                   </div>
                 </div>
-                <span className="text-[11px] font-semibold" style={{ color: 'var(--color-ink-muted)' }}>
-                  {categoryName(p.category) || (lang === 'ta' ? 'வகை இல்லை' : 'Uncategorized')}
-                </span>
-                <Link to={`/products/${p.id}`} className="block font-semibold text-sm mt-0.5 hover:underline">
-                  {productName(p)}
-                </Link>
-                <div className="font-mono-num text-[11px] mt-0.5" style={{ color: 'var(--color-ink-muted)' }}>
-                  {p.sku} · GST {p.taxRate}%
+                <div className="flex items-center justify-between pt-4 border-t" style={{ borderColor: 'var(--color-border)' }}>
+                  <div>
+                    <div className="font-mono-num text-lg font-bold">{formatINR(p.sellingPrice)}</div>
+                    <div className="font-mono-num text-[11px] line-through" style={{ color: 'var(--color-ink-muted)' }}>
+                      MRP {formatINR(p.mrp)}
+                    </div>
+                  </div>
+                  {hasPermission('products.write') && (
+                    <Button variant="secondary" size="sm" onClick={() => openEdit(p)}>
+                      <Edit2 className="h-3.5 w-3.5" /> Edit
+                    </Button>
+                  )}
                 </div>
               </div>
-              <div className="flex items-center justify-between pt-2.5 border-t" style={{ borderColor: 'var(--color-border)' }}>
-                <div>
-                  <div className="font-mono-num text-sm font-bold">{formatINR(p.sellingPrice)}</div>
-                  <div className="font-mono-num text-[11px] line-through" style={{ color: 'var(--color-ink-muted)' }}>
-                    MRP {formatINR(p.mrp)}
-                  </div>
-                </div>
-                {hasPermission('products.write') && (
-                  <Button variant="secondary" size="sm" onClick={() => openEdit(p)}>
-                    <Edit2 className="h-3.5 w-3.5" /> Edit
-                  </Button>
-                )}
+            ))}
+          </div>
+
+          {meta && meta.totalPages > 1 && (
+            <div
+              className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-2.5 text-xs"
+              style={{ borderColor: 'var(--color-border)', color: 'var(--color-ink-muted)' }}
+            >
+              <span>
+                Page <strong style={{ color: 'var(--color-ink)' }}>{filters.page}</strong> of{' '}
+                <strong style={{ color: 'var(--color-ink)' }}>{meta.totalPages}</strong> ({meta.total} total)
+              </span>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={filters.page <= 1}
+                  onClick={() => setFilters((f) => ({ ...f, page: filters.page - 1 }))}
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" /> Prev
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={filters.page >= meta.totalPages}
+                  onClick={() => setFilters((f) => ({ ...f, page: filters.page + 1 }))}
+                >
+                  Next <ChevronRight className="h-3.5 w-3.5" />
+                </Button>
               </div>
             </div>
-          ))}
-        </div>
+          )}
+        </>
       ) : (
         <DataTable
           columns={columns}

@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
+import { useEffect, useState, useMemo, useCallback, useRef, useDeferredValue } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Plus,
@@ -16,7 +16,7 @@ import {
   VolumeX,
   MapPin,
 } from 'lucide-react';
-import { api, getErrorMessage } from '../../services/api';
+import { api, getErrorMessage, DB_UPDATED_EVENT } from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { formatINR, formatDateIN, formatDateTimeIN } from '../../utils/formatters';
@@ -122,8 +122,8 @@ export function RetailSalesEntry({ onViewBills }) {
   );
   const [completedSale, setCompletedSale] = useState(null);
 
-  const loadMasterData = useCallback(async () => {
-    setLoading(true);
+  const loadMasterData = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
     try {
       const [prodRes, custRes, setRes] = await Promise.all([
         api.get('/products?limit=250&isActive=true'),
@@ -134,14 +134,26 @@ export function RetailSalesEntry({ onViewBills }) {
       setCustomers(custRes.data.data || []);
       setSettings(setRes.data.data || null);
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to load billing master data'));
+      if (!silent) toast.error(getErrorMessage(err, 'Failed to load billing master data'));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [toast]);
 
   useEffect(() => {
     loadMasterData();
+    const onExternalSync = (e) => {
+      if (!e?.detail?.source || e.detail.source === 'storage' || e.detail.source === 'realtime') {
+        loadMasterData({ silent: true });
+      }
+    };
+    const onFocus = () => loadMasterData({ silent: true });
+    window.addEventListener(DB_UPDATED_EVENT, onExternalSync);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      window.removeEventListener(DB_UPDATED_EVENT, onExternalSync);
+      window.removeEventListener('focus', onFocus);
+    };
   }, [loadMasterData]);
 
   const selectedCustomer = useMemo(
@@ -460,8 +472,10 @@ export function RetailSalesEntry({ onViewBills }) {
   const focusedRow = rows[focusedRowIdx] || rows[0];
   const focusedProduct = focusedRow?.product || null;
 
+  const deferredLookupQuery = useDeferredValue(lookupQuery);
+
   const lookupFiltered = useMemo(() => {
-    const q = lookupQuery.trim().toLowerCase();
+    const q = deferredLookupQuery.trim().toLowerCase();
     return products
       .filter((p) => {
         if (!q) return true;
@@ -473,7 +487,7 @@ export function RetailSalesEntry({ onViewBills }) {
         );
       })
       .slice(0, 40);
-  }, [products, lookupQuery, productName]);
+  }, [products, deferredLookupQuery, productName]);
 
   const cashChangeDue = useMemo(() => {
     const tendered = Number(cashTendered || 0);

@@ -72,6 +72,7 @@ export function StorefrontProductPage() {
   const [selectedQty, setSelectedQty] = useState(1);
   const [activeSlide, setActiveSlide] = useState(0); // 0: image, 1: freshness card, 2: pricing card
   const [activeTab, setActiveTab] = useState('detail'); // detail | pricing | return | delivery
+  const [zoom, setZoom] = useState({ active: false, cx: 50, cy: 50 });
 
   const product = useMemo(
     () => catalog.products.find((p) => String(p.id) === String(id)) || null,
@@ -95,8 +96,12 @@ export function StorefrontProductPage() {
     setSelectedQty(1);
     setActiveSlide(0);
     setActiveTab('detail');
+    setZoom({ active: false, cx: 50, cy: 50 });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [id]);
+
+  const zoomBackground = (url) =>
+    `radial-gradient(circle at ${zoom.cx}% ${zoom.cy}%, transparent 9%, rgba(17,17,16,0.10) 10%, transparent 11%), url(${url})`;
 
   if (loading && !product) {
     return (
@@ -234,21 +239,14 @@ export function StorefrontProductPage() {
           {/* Left Column: Main Image Stage + Carousel Dots + Other Variations Strip */}
           <div className="lg:col-span-7 space-y-6">
             <div
-              className="relative rounded-2xl border overflow-hidden flex flex-col items-center justify-center min-h-[320px] sm:min-h-[420px] p-6"
+              className="relative rounded-2xl border overflow-visible min-h-[320px] sm:min-h-[420px] p-6 flex flex-col"
               style={{
                 backgroundColor: 'var(--color-image-well)',
                 borderColor: 'var(--color-border)',
               }}
             >
-              {/* Starburst Discount Seal */}
-              {discountPct > 0 && (
-                <div className="absolute top-4 right-4 z-10">
-                  <DiscountStarburst percent={discountPct} />
-                </div>
-              )}
-
               {/* Category Pill Top Left */}
-              <div className="absolute top-4 left-4 z-10">
+              <div className="absolute top-4 left-4 z-10 pointer-events-none">
                 <span
                   className="px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wider border"
                   style={{
@@ -261,37 +259,74 @@ export function StorefrontProductPage() {
                 </span>
               </div>
 
-              {/* Slide Views */}
+              {/* Amazon/Flipkart-style image + hover zoom preview */}
               {activeSlide === 0 && (
-                <img
-                  src={getProductImageUrl(product)}
-                  alt={productName(product)}
-                  className={`max-h-72 sm:max-h-80 w-auto object-contain transition-transform duration-300 hover:scale-105 ${
-                    !product.inStock ? 'opacity-55 grayscale-[35%]' : ''
-                  }`}
-                />
+                <div className="relative flex-1 flex items-center justify-center">
+                  <div
+                    className="relative cursor-crosshair w-full h-full flex items-center justify-center"
+                    onMouseEnter={() => setZoom((z) => ({ ...z, active: true }))}
+                    onMouseLeave={() => setZoom((z) => ({ ...z, active: false }))}
+                    onMouseMove={(e) => {
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      const cx = Math.min(100, Math.max(0, ((e.clientX - rect.left) / rect.width) * 100));
+                      const cy = Math.min(100, Math.max(0, ((e.clientY - rect.top) / rect.height) * 100));
+                      setZoom({ active: true, cx, cy });
+                    }}
+                  >
+                    {discountPct > 0 && (
+                      <div className="absolute top-0 right-0 z-10 pointer-events-none">
+                        <DiscountStarburst percent={discountPct} />
+                      </div>
+                    )}
+
+                    <img
+                      src={getProductImageUrl(product)}
+                      alt={productName(product)}
+                      className={`max-h-72 sm:max-h-80 w-auto object-contain transition-opacity duration-150 ${!product.inStock ? 'opacity-55 grayscale-[35%]' : ''}`}
+                    />
+
+                    {zoom.active && (
+                      <div
+                        className="absolute inset-0 pointer-events-none"
+                        style={{ background: `radial-gradient(circle at ${zoom.cx}% ${zoom.cy}%, transparent 9%, rgba(17,17,16,0.08) 10%, transparent 12%)` }}
+                      />
+                    )}
+                  </div>
+
+                  {zoom.active && (
+                    <div
+                      className="hidden lg:block absolute left-full top-0 ml-6 w-[28rem] xl:w-[32rem] h-[420px] rounded-2xl border shadow-xl z-30"
+                      style={{
+                        backgroundColor: 'var(--color-image-well)',
+                        borderColor: 'var(--color-border-strong)',
+                        backgroundImage: zoomBackground(getProductImageUrl(product)),
+                        backgroundRepeat: 'no-repeat',
+                        backgroundSize: '220%',
+                        backgroundPosition: `${zoom.cx}% ${zoom.cy}%`,
+                      }}
+                    >
+                      <div className="absolute top-3 left-3 px-2 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider border" style={{ backgroundColor: 'var(--color-surface)', borderColor: 'var(--color-border)', color: 'var(--color-ink-muted)' }}>
+                        Hover zoom
+                      </div>
+                    </div>
+                  )}
+                </div>
               )}
 
               {activeSlide === 1 && (
-                <div className="w-full max-w-md rounded-xl border p-6 space-y-4 text-center" style={{ backgroundColor: 'var(--color-surface)', borderColor: 'var(--color-border)' }}>
-                  <ShieldCheck className="h-10 w-10 mx-auto" style={{ color: 'var(--color-success)' }} />
-                  <h3 className="font-display font-bold text-lg">
-                    {lang === 'ta' ? 'புதிய தரம் & பேட்ச் உறுதி' : 'Batch & Freshness Verification'}
-                  </h3>
-                  <p className="text-xs leading-relaxed" style={{ color: 'var(--color-ink-muted)' }}>
-                    {t('shop.freshGuarantee')}
-                  </p>
-                  <div className="grid grid-cols-2 gap-2.5 text-xs pt-2">
-                    <div className="rounded-lg p-2.5 border" style={{ borderColor: 'var(--color-border)' }}>
-                      <div style={{ color: 'var(--color-ink-muted)' }}>{t('shop.freshness')}</div>
-                      <div className="font-mono-num font-bold mt-0.5">
-                        {product.nearestExpiryDate ? formatDateIN(product.nearestExpiryDate) : 'Fresh Stock'}
+                <div className="flex-1 flex items-center justify-center">
+                  <div className="w-full max-w-md rounded-xl border p-6 space-y-4 text-center" style={{ backgroundColor: 'var(--color-surface)', borderColor: 'var(--color-border)' }}>
+                    <ShieldCheck className="h-10 w-10 mx-auto" style={{ color: 'var(--color-success)' }} />
+                    <h3 className="font-display font-bold text-lg">{lang === 'ta' ? 'Batch & Freshness Verification' : 'Batch & Freshness Verification'}</h3>
+                    <p className="text-xs leading-relaxed" style={{ color: 'var(--color-ink-muted)' }}>{t('shop.freshGuarantee')}</p>
+                    <div className="grid grid-cols-2 gap-2.5 text-xs pt-2">
+                      <div className="rounded-lg p-2.5 border" style={{ borderColor: 'var(--color-border)' }}>
+                        <div style={{ color: 'var(--color-ink-muted)' }}>{t('shop.freshness')}</div>
+                        <div className="font-mono-num font-bold mt-0.5">{product.nearestExpiryDate ? formatDateIN(product.nearestExpiryDate) : 'Fresh Stock'}</div>
                       </div>
-                    </div>
-                    <div className="rounded-lg p-2.5 border" style={{ borderColor: 'var(--color-border)' }}>
-                      <div style={{ color: 'var(--color-ink-muted)' }}>{t('shop.availability')}</div>
-                      <div className="font-mono-num font-bold mt-0.5">
-                        {product.availableStock} {product.unit ? unitCode(product.unit) : ''}
+                      <div className="rounded-lg p-2.5 border" style={{ borderColor: 'var(--color-border)' }}>
+                        <div style={{ color: 'var(--color-ink-muted)' }}>{t('shop.availability')}</div>
+                        <div className="font-mono-num font-bold mt-0.5">{product.availableStock} {product.unit ? unitCode(product.unit) : ''}</div>
                       </div>
                     </div>
                   </div>
@@ -299,26 +334,16 @@ export function StorefrontProductPage() {
               )}
 
               {activeSlide === 2 && (
-                <div className="w-full max-w-md rounded-xl border p-6 space-y-3 text-center" style={{ backgroundColor: 'var(--color-surface)', borderColor: 'var(--color-border)' }}>
-                  <Sparkles className="h-10 w-10 mx-auto" style={{ color: 'var(--color-accent-text)' }} />
-                  <h3 className="font-display font-bold text-lg">
-                    {lang === 'ta' ? 'நேரடி கடை விலை & சேமிப்பு' : 'Counter-Synced Savings'}
-                  </h3>
-                  <div className="flex items-baseline justify-center gap-3">
-                    <span className="font-mono-num text-3xl font-bold">{formatINR(price)}</span>
-                    {mrp > price && (
-                      <span className="font-mono-num text-base line-through" style={{ color: 'var(--color-ink-muted)' }}>
-                        {formatINR(mrp)}
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-xs font-semibold" style={{ color: 'var(--color-success)' }}>
-                    {savings > 0 ? t('shop.youSave', { amount: formatINR(savings) }) : `GST ${product.taxRate || 0}% Included`}
-                  </div>
-                  <div className="text-[11px]" style={{ color: 'var(--color-ink-muted)' }}>
-                    {lang === 'ta'
-                      ? `இந்த பொருளில் ~${loyaltyPtsEstimate} லாயல்டி புள்ளிகள் பெறுங்கள்`
-                      : `Earn ~${loyaltyPtsEstimate} loyalty point(s) on this item`}
+                <div className="flex-1 flex items-center justify-center">
+                  <div className="w-full max-w-md rounded-xl border p-6 space-y-3 text-center" style={{ backgroundColor: 'var(--color-surface)', borderColor: 'var(--color-border)' }}>
+                    <Sparkles className="h-10 w-10 mx-auto" style={{ color: 'var(--color-accent-text)' }} />
+                    <h3 className="font-display font-bold text-lg">{lang === 'ta' ? 'Counter-Synced Savings' : 'Counter-Synced Savings'}</h3>
+                    <div className="flex items-baseline justify-center gap-3">
+                      <span className="font-mono-num text-3xl font-bold">{formatINR(price)}</span>
+                      {mrp > price && (<span className="font-mono-num text-base line-through" style={{ color: 'var(--color-ink-muted)' }}>{formatINR(mrp)}</span>)}
+                    </div>
+                    <div className="text-xs font-semibold" style={{ color: 'var(--color-success)' }}>{savings > 0 ? t('shop.youSave', { amount: formatINR(savings) }) : `GST ${product.taxRate || 0}% Included`}</div>
+                    <div className="text-[11px]" style={{ color: 'var(--color-ink-muted)' }}>{`Earn ~${loyaltyPtsEstimate} loyalty point(s) on this item`}</div>
                   </div>
                 </div>
               )}
@@ -326,21 +351,10 @@ export function StorefrontProductPage() {
               {/* Carousel Dots */}
               <div className="flex items-center justify-center gap-2 pt-5">
                 {[0, 1, 2].map((idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => setActiveSlide(idx)}
-                    aria-label={`Slide ${idx + 1}`}
-                    className="h-2.5 rounded-full transition-all cursor-pointer"
-                    style={{
-                      width: activeSlide === idx ? '1.5rem' : '0.625rem',
-                      backgroundColor: activeSlide === idx ? 'var(--color-active-bg)' : 'var(--color-border-strong)',
-                    }}
-                  />
+                  <button key={idx} type="button" onClick={() => { setActiveSlide(idx); setZoom({ active: false, cx: 50, cy: 50 }); }} aria-label={`Slide ${idx + 1}`} className="h-2.5 rounded-full transition-all cursor-pointer" style={{ width: activeSlide === idx ? '1.5rem' : '0.625rem', backgroundColor: activeSlide === idx ? 'var(--color-active-bg)' : 'var(--color-border-strong)' }} />
                 ))}
               </div>
             </div>
-
             {/* Other Varieties / Related Products Strip (matches reference thumbnail row) */}
             {relatedProducts.length > 0 && (
               <div className="space-y-3">

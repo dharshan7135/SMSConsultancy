@@ -29,7 +29,7 @@ export const DEMO_STAFF_ACCOUNTS = [
 ];
 
 export function getStaffHomeRoute(user) {
-  if (!user) return '/login';
+  if (!user) return '/';
   if (user.role === 'BILLING_MANAGER') return '/retail-sales';
   if (user.role === 'INVENTORY_MANAGER') return '/inventory';
   if (user.role === 'SUPER_ADMIN' || user.role === 'STORE_MANAGER') return '/dashboard';

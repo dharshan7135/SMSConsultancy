@@ -7,9 +7,10 @@ const SETTINGS_COLS = [
 const USER_COLS = ['id', 'email', 'passwordHash', 'fullName', 'phone', 'roleId', 'isActive', 'lastLoginAt', 'isDemo', 'createdAt'];
 const CUSTOMER_COLS = ['id', 'customerCode', 'fullName', 'phone', 'email', 'passwordHash', 'creditLimit', 'isActive', 'isDemo', 'createdAt'];
 const PRODUCT_COLS = [
-  'id', 'name', 'sku', 'barcode', 'categoryId', 'brandId', 'unitId', 'description',
-  'purchasePrice', 'sellingPrice', 'mrp', 'taxRate', 'hsnCode', 'minStockLevel',
-  'imageUrl', 'trackExpiry', 'isActive', 'isDemo', 'createdAt',
+  'id', 'name', 'nameTa', 'sku', 'barcode', 'categoryId', 'brandId', 'unitId', 'description',
+  'skinType', 'hairType', 'ageGroup', 'ingredients',
+  'purchasePrice', 'sellingPrice', 'mrp', 'taxRate', 'hsnCode', 'rack', 'rackNo', 'position',
+  'minStockLevel', 'availableStock', 'reservedStock', 'imageUrl', 'trackExpiry', 'isActive', 'isDemo', 'createdAt',
 ];
 const SUPPLIER_COLS = [
   'id', 'supplierCode', 'businessName', 'contactPerson', 'phone', 'email', 'address',
@@ -22,9 +23,18 @@ const PURCHASE_ORDER_COLS = [
 ];
 const SALE_COLS = [
   'id', 'invoiceNumber', 'idempotencyKey', 'customerId', 'cashierId', 'channel', 'status',
-  'subtotal', 'discountAmount', 'loyaltyDiscount', 'taxAmount', 'totalAmount', 'paidAmount',
-  'creditAmount', 'notes', 'cancelledAt', 'cancelReason', 'items', 'payments', 'returns', 'isDemo', 'createdAt',
+  'subtotal', 'discountAmount', 'loyaltyDiscount', 'freightCharges', 'roundOff', 'inclusiveOfTax',
+  'taxAmount', 'totalAmount', 'paidAmount', 'creditAmount', 'notes', 'cancelledAt', 'cancelReason',
+  'items', 'payments', 'returns', 'isDemo', 'createdAt',
 ];
+const QUOTATION_COLS = [
+  'id', 'quotationNumber', 'customerId', 'createdById', 'status', 'validUntil',
+  'subtotal', 'discountAmount', 'freightCharges', 'taxAmount', 'totalAmount',
+  'notes', 'saleId', 'items', 'isDemo', 'createdAt',
+];
+const ATTENDANCE_COLS = ['id', 'employeeId', 'date', 'status', 'checkIn', 'checkOut', 'hoursWorked', 'notes'];
+const PAYROLL_COLS = ['id', 'employeeId', 'month', 'baseSalary', 'bonus', 'deduction', 'netPayable', 'status', 'paidAt', 'paymentMethod', 'notes'];
+const WORK_LOG_COLS = ['id', 'employeeId', 'date', 'taskTitle', 'category', 'status', 'notes', 'createdAt'];
 const ONLINE_ORDER_COLS = [
   'id', 'orderNumber', 'customerId', 'addressId', 'fulfillmentType', 'paymentMethod',
   'paymentStatus', 'status', 'subtotal', 'taxAmount', 'deliveryFee', 'totalAmount',
@@ -64,7 +74,8 @@ async function selectAll(supabase, table) {
 async function loadDbFromSupabase(supabase) {
   const [
     settingsRows, userRows, customerRows, productRows, supplierRows,
-    purchaseOrderRows, saleRows, onlineOrderRows, batchRows, expenseRows, activityRows,
+    purchaseOrderRows, saleRows, quotationRows, onlineOrderRows, batchRows, expenseRows, activityRows,
+    attendanceRows, payrollRows, workLogRows,
   ] = await Promise.all([
     selectAll(supabase, 'store_settings'),
     selectAll(supabase, 'users'),
@@ -73,10 +84,14 @@ async function loadDbFromSupabase(supabase) {
     selectAll(supabase, 'suppliers'),
     selectAll(supabase, 'purchase_orders'),
     selectAll(supabase, 'sales'),
+    selectAll(supabase, 'quotations'),
     selectAll(supabase, 'online_orders'),
     selectAll(supabase, 'product_batches'),
     selectAll(supabase, 'expenses'),
     selectAll(supabase, 'activity_logs'),
+    selectAll(supabase, 'employee_attendance'),
+    selectAll(supabase, 'employee_payroll'),
+    selectAll(supabase, 'employee_work_logs'),
   ]);
 
   const db = {
@@ -85,6 +100,9 @@ async function loadDbFromSupabase(supabase) {
     roles: [],
     users: [],
     employees: [],
+    employeeAttendance: [],
+    employeePayroll: [],
+    employeeWorkLogs: [],
     categories: [],
     brands: [],
     units: [],
@@ -101,6 +119,7 @@ async function loadDbFromSupabase(supabase) {
     goodsReceipts: [],
     supplierPayments: [],
     sales: [],
+    quotations: [],
     customerLedger: [],
     onlineOrders: [],
     expenses: [],
@@ -164,9 +183,13 @@ async function loadDbFromSupabase(supabase) {
   }
 
   db.sales = saleRows.map((r) => pickCols(r, SALE_COLS));
+  db.quotations = quotationRows.map((r) => pickCols(r, QUOTATION_COLS));
   db.onlineOrders = onlineOrderRows.map((r) => pickCols(r, ONLINE_ORDER_COLS));
   db.batches = batchRows.map((r) => pickCols(r, BATCH_COLS));
   db.expenses = expenseRows.map((r) => pickCols(r, EXPENSE_COLS));
+  db.employeeAttendance = attendanceRows.map((r) => pickCols(r, ATTENDANCE_COLS));
+  db.employeePayroll = payrollRows.map((r) => pickCols(r, PAYROLL_COLS));
+  db.employeeWorkLogs = workLogRows.map((r) => pickCols(r, WORK_LOG_COLS));
 
   for (const row of activityRows) {
     if (row.logType === 'NOTIFICATION') {
@@ -228,9 +251,27 @@ function assembleCustomerRow(db, cust) {
 }
 
 function assembleProductRow(db, product) {
+  const now = new Date();
+  const pid = Number(product.id);
+  const pBatches = (db.batches || []).filter((b) => Number(b.productId) === pid && b.status === 'ACTIVE');
+  const availableStock = Math.round(
+    (pBatches
+      .filter((b) => !b.expiryDate || new Date(b.expiryDate) > now)
+      .reduce((s, b) => s + Math.max(0, Number(b.availableQty || 0)), 0) + Number.EPSILON) * 1000
+  ) / 1000;
+  const reservedStock = Math.round(
+    (pBatches.reduce((s, b) => s + Math.max(0, Number(b.reservedQty || 0)), 0) + Number.EPSILON) * 1000
+  ) / 1000;
+  const position =
+    product.position ??
+    (product.rack ? (product.rackNo ? `${product.rack} (${product.rackNo})` : product.rack) : null);
+
   return {
     ...pickCols(product, PRODUCT_COLS),
-    inventoryTransactions: (db.inventoryTransactions || []).filter((t) => Number(t.productId) === Number(product.id)),
+    availableStock,
+    reservedStock,
+    position,
+    inventoryTransactions: (db.inventoryTransactions || []).filter((t) => Number(t.productId) === pid),
   };
 }
 
@@ -357,9 +398,13 @@ async function syncChangesToSupabase(supabase, beforeDb, afterDb, forceReplaceAl
     { forceReplaceAll });
 
   await syncFlat(supabase, 'sales', SALE_COLS, beforeDb.sales, afterDb.sales, forceReplaceAll);
+  await syncFlat(supabase, 'quotations', QUOTATION_COLS, beforeDb.quotations, afterDb.quotations, forceReplaceAll);
   await syncFlat(supabase, 'online_orders', ONLINE_ORDER_COLS, beforeDb.onlineOrders, afterDb.onlineOrders, forceReplaceAll);
   await syncFlat(supabase, 'product_batches', BATCH_COLS, beforeDb.batches, afterDb.batches, forceReplaceAll);
   await syncFlat(supabase, 'expenses', EXPENSE_COLS, beforeDb.expenses, afterDb.expenses, forceReplaceAll);
+  await syncFlat(supabase, 'employee_attendance', ATTENDANCE_COLS, beforeDb.employeeAttendance, afterDb.employeeAttendance, forceReplaceAll);
+  await syncFlat(supabase, 'employee_payroll', PAYROLL_COLS, beforeDb.employeePayroll, afterDb.employeePayroll, forceReplaceAll);
+  await syncFlat(supabase, 'employee_work_logs', WORK_LOG_COLS, beforeDb.employeeWorkLogs, afterDb.employeeWorkLogs, forceReplaceAll);
 
   await syncAssembledRows(supabase, 'activity_logs',
     assembleActivityRows(beforeDb),

@@ -58,12 +58,16 @@ export function NotificationsPage() {
 
   const selectedIdRef = useRef(paramId);
   selectedIdRef.current = selectedId;
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  const refreshTimerRef = useRef(null);
 
   const loadInbox = async (preserveSelection = true, silent = false) => {
     if (!silent) setLoading(true);
     try {
       const res = await api.get('/notifications');
       const list = res.data.data.items || [];
+      itemsRef.current = list;
       setItems(list);
       setUnreadCount(res.data.data.unreadCount || 0);
       const currentSelected = selectedIdRef.current;
@@ -83,18 +87,25 @@ export function NotificationsPage() {
 
   useEffect(() => {
     loadInbox(false);
+    // Several events fire for one task edit; coalesce them into one refetch.
     const onLiveRefresh = () => {
-      loadInbox(true, true);
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+      refreshTimerRef.current = setTimeout(() => {
+        refreshTimerRef.current = null;
+        loadInbox(true, true);
+      }, 350);
     };
     window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, onLiveRefresh);
     window.addEventListener('focus', onLiveRefresh);
     window.addEventListener('storage', onLiveRefresh);
-    const pollId = setInterval(onLiveRefresh, 15000);
+    const pollId = setInterval(onLiveRefresh, 60000);
     return () => {
       window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, onLiveRefresh);
       window.removeEventListener('focus', onLiveRefresh);
       window.removeEventListener('storage', onLiveRefresh);
       clearInterval(pollId);
+      if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
     };
   }, []);
 
@@ -127,7 +138,8 @@ export function NotificationsPage() {
       })
       .sort((a, b) => {
         if (Boolean(a.isRead) !== Boolean(b.isRead)) return a.isRead ? 1 : -1;
-        return new Date(b.createdAt) - new Date(a.createdAt);
+        // createdAt values are ISO strings, so lexical order is chronological.
+        return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
       });
   }, [items, filter, search]);
 
@@ -138,11 +150,10 @@ export function NotificationsPage() {
 
   const updateItemLocal = (updated) => {
     if (!updated) return;
-    setItems((prev) => {
-      const next = prev.map((x) => (x.id === updated.id ? updated : x));
-      setUnreadCount(next.filter((x) => !x.isRead && !x.isCompleted).length);
-      return next;
-    });
+    const next = itemsRef.current.map((x) => (x.id === updated.id ? updated : x));
+    itemsRef.current = next;
+    setItems(next);
+    setUnreadCount(next.filter((x) => !x.isRead && !x.isCompleted).length);
   };
 
   const selectMessage = async (msg) => {

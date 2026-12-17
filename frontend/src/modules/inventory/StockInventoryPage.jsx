@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Package, Boxes, ClockAlert, Tags } from 'lucide-react';
+import { Package, MapPin, Boxes, ClockAlert, Tags } from 'lucide-react';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { ProductsPage } from './ProductsPage';
+import { RackMapPage } from './rackMap/RackMapPage';
 import { InventoryPage } from './InventoryPage';
 import { ExpiryPage } from './ExpiryPage';
 import { CategoriesPage } from './CategoriesPage';
@@ -13,6 +14,7 @@ export function StockInventoryPage({ defaultTab = 'products' }) {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const requestedTab = searchParams.get('tab');
+  const locateParam = searchParams.get('locate') || '';
   const lowStockParam = searchParams.get('lowStockOnly') === 'true';
   const initialTab =
     requestedTab || (lowStockParam ? 'stock' : defaultTab);
@@ -20,7 +22,7 @@ export function StockInventoryPage({ defaultTab = 'products' }) {
   const [activeTab, setActiveTab] = useState(initialTab);
 
   useEffect(() => {
-    if (requestedTab && ['products', 'stock', 'expiry', 'categories'].includes(requestedTab)) {
+    if (requestedTab && ['products', 'racks', 'stock', 'expiry', 'categories'].includes(requestedTab)) {
       setActiveTab(requestedTab);
     } else if (lowStockParam) {
       setActiveTab('stock');
@@ -32,6 +34,11 @@ export function StockInventoryPage({ defaultTab = 'products' }) {
       id: 'products',
       label: lang === 'ta' ? 'பொருட்கள் & இருப்பு' : 'Products & Stock',
       icon: Package,
+    },
+    {
+      id: 'racks',
+      label: lang === 'ta' ? 'ரேக் வரைபடம் & இருப்பிடம்' : 'Rack Map & Locations',
+      icon: MapPin,
     },
     {
       id: 'stock',
@@ -96,6 +103,7 @@ export function StockInventoryPage({ defaultTab = 'products' }) {
       </div>
 
       {activeTab === 'products' && <ProductsPage embedded />}
+      {activeTab === 'racks' && <RackMapPage initialSearch={locateParam} />}
       {activeTab === 'stock' && <InventoryPage embedded />}
       {activeTab === 'expiry' && <ExpiryPage embedded />}
       {activeTab === 'categories' && <CategoriesPage embedded />}

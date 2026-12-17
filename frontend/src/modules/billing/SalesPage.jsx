@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Eye, FileDown, RotateCcw, Ban, Printer } from 'lucide-react';
-import { api, getErrorMessage } from '../../services/api';
+import { api, getErrorMessage, DB_UPDATED_EVENT } from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
@@ -38,8 +38,8 @@ export function SalesPage({ embedded = false }) {
   const [cancelReason, setCancelReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const loadSales = async () => {
-    setLoading(true);
+  const loadSales = async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
     try {
       const p = new URLSearchParams({ page: String(filters.page), limit: '20' });
       if (filters.search) p.set('search', filters.search);
@@ -52,14 +52,21 @@ export function SalesPage({ embedded = false }) {
       setSales(res.data.data || []);
       setMeta(res.data.meta);
     } catch (err) {
-      toast.error(getErrorMessage(err));
+      if (!silent) toast.error(getErrorMessage(err));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     loadSales();
+    const onSync = () => loadSales({ silent: true });
+    window.addEventListener(DB_UPDATED_EVENT, onSync);
+    window.addEventListener('focus', onSync);
+    return () => {
+      window.removeEventListener(DB_UPDATED_EVENT, onSync);
+      window.removeEventListener('focus', onSync);
+    };
   }, [filters]);
 
   const openDetail = async (id) => {
