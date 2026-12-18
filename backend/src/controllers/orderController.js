@@ -59,6 +59,15 @@ async function myOrders(req, res, next) {
   }
 }
 
+async function cancelMyOrder(req, res, next) {
+  try {
+    const data = await orderService.cancelCustomerOrder(req.customer.id, req.params.id, req.body);
+    return sendSuccess(res, data, 'Order cancelled');
+  } catch (err) {
+    return next(err);
+  }
+}
+
 async function listAdminOrders(req, res, next) {
   try {
     const { items, meta } = await orderService.listAdminOnlineOrders(req.query);
@@ -85,6 +94,7 @@ module.exports = {
   addAddress,
   placeOrder,
   myOrders,
+  cancelMyOrder,
   listAdminOrders,
   updateStatus,
 };

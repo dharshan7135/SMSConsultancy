@@ -4259,6 +4259,123 @@ async function dispatchRequest(config) {
     };
   }
 
+  const storefrontCancelMatch = path.match(/^\/storefront\/orders\/(\d+)\/cancel$/);
+  if (method === 'POST' && storefrontCancelMatch) {
+    const cust = requireCustomer(db, config);
+    const order = db.onlineOrders.find((o) => o.id === Number(storefrontCancelMatch[1]) && o.customerId === cust.id);
+    if (!order) throw new HttpError(404, 'Order not found.');
+    if (order.status === 'CANCELLED') throw new HttpError(400, 'Order is already cancelled.');
+    if (['DELIVERED', 'OUT_FOR_DELIVERY', 'READY_FOR_PICKUP'].includes(order.status)) {
+      throw new HttpError(400, 'Order can no longer be cancelled at this stage.');
+    }
+    const createdMs = new Date(order.createdAt).getTime();
+    if (!Number.isFinite(createdMs) || Date.now() - createdMs > 60 * 1000) {
+      throw new HttpError(400, 'Order cancellation is only allowed within 1 minute of placing it.');
+    }
+
+    const nowIso = new Date().toISOString();
+    const reason = String(body.reason || 'Cancelled by customer within 1 minute').slice(0, 300);
+
+    if (order.saleId) {
+      const linkedSale = db.sales.find((s) => s.id === order.saleId);
+      if (linkedSale && linkedSale.status !== 'CANCELLED') {
+        linkedSale.status = 'CANCELLED';
+        linkedSale.cancelledAt = nowIso;
+        linkedSale.cancelReason = reason;
+        (linkedSale.payments || []).forEach((p) => {
+          if (p.status === 'PAID') p.status = 'REFUNDED';
+          else if (p.status === 'PENDING') p.status = 'CANCELLED';
+        });
+      }
+      (order.items || []).forEach((it) => {
+        let remainingRestore = roundQty(Number(it.quantity));
+        const outTxns = db.inventoryTransactions.filter(
+          (t) =>
+            t.referenceType === 'ONLINE_ORDER' &&
+            t.referenceId === order.id &&
+            t.productId === it.productId &&
+            t.type === 'SALE_OUT'
+        );
+        for (const txn of outTxns) {
+          if (remainingRestore <= 0) break;
+          const batch = db.batches.find((b) => b.id === txn.batchId);
+          if (batch) {
+            const addBack = Math.min(remainingRestore, Math.abs(Number(txn.quantityChange || 0)));
+            batch.availableQty = roundQty(Number(batch.availableQty) + addBack);
+            if (batch.availableQty > 0 && batch.status === 'DEPLETED') batch.status = 'ACTIVE';
+            remainingRestore = roundQty(remainingRestore - addBack);
+            db.inventoryTransactions.unshift({
+              id: nextId(db.inventoryTransactions),
+              productId: it.productId,
+              batchId: batch.id,
+              type: 'RETURN',
+              quantityChange: addBack,
+              balanceAfter: batch.availableQty,
+              unitCost: batch.costPrice,
+              location: batch.location,
+              referenceType: 'ONLINE_ORDER_CANCEL',
+              referenceId: order.id,
+              reason: `Customer cancelled order ${order.orderNumber}`,
+              createdById: null,
+              createdAt: nowIso,
+              isDemo: false,
+            });
+          }
+        }
+        if (remainingRestore > 0) {
+          const fallbackBatch =
+            db.batches.find((b) => b.productId === it.productId && b.status === 'ACTIVE') ||
+            db.batches.find((b) => b.productId === it.productId);
+          if (fallbackBatch) {
+            fallbackBatch.availableQty = roundQty(Number(fallbackBatch.availableQty) + remainingRestore);
+            if (fallbackBatch.availableQty > 0 && fallbackBatch.status === 'DEPLETED') fallbackBatch.status = 'ACTIVE';
+            db.inventoryTransactions.unshift({
+              id: nextId(db.inventoryTransactions),
+              productId: it.productId,
+              batchId: fallbackBatch.id,
+              type: 'RETURN',
+              quantityChange: remainingRestore,
+              balanceAfter: fallbackBatch.availableQty,
+              unitCost: fallbackBatch.costPrice,
+              location: fallbackBatch.location,
+              referenceType: 'ONLINE_ORDER_CANCEL',
+              referenceId: order.id,
+              reason: `Customer cancelled order ${order.orderNumber}`,
+              createdById: null,
+              createdAt: nowIso,
+              isDemo: false,
+            });
+          }
+        }
+        syncProductInventoryAlerts(db, it.productId);
+      });
+    } else if (['CONFIRMED', 'PREPARING'].includes(order.status)) {
+      (order.items || []).forEach((it) => {
+        const batch = db.batches.find((b) => b.productId === it.productId && Number(b.reservedQty || 0) > 0);
+        if (batch) {
+          const release = Math.min(Number(it.quantity), Number(batch.reservedQty));
+          batch.reservedQty = roundQty(Number(batch.reservedQty) - release);
+          batch.availableQty = roundQty(Number(batch.availableQty) + release);
+        }
+      });
+    }
+
+    order.status = 'CANCELLED';
+    order.cancellationReason = reason;
+    if (order.paymentStatus === 'PAID') order.paymentStatus = 'REFUNDED';
+    pushInboxNotification(db, {
+      category: 'ONLINE_ORDER',
+      severity: 'WARNING',
+      title: `Order Cancelled by Customer: ${order.orderNumber}`,
+      message: `${cust.fullName} cancelled ${order.orderNumber} within the 1-minute window. Stock has been restored.`,
+      entityType: 'ONLINE_ORDER',
+      entityId: order.id,
+      metadata: { orderId: order.id, orderNumber: order.orderNumber, customerId: cust.id, customerName: cust.fullName },
+    });
+    saveDb(db);
+    return { success: true, data: buildOnlineOrderResponse(db, order) };
+  }
+
   // ================= QUOTATIONS (BULK / WHOLESALE) =================
   const buildQuotationResponse = (q) => {
     const cust = q.customerId ? db.customers.find((c) => c.id === q.customerId) : null;

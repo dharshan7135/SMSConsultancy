@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   BadgeCheck,
   Medal,
@@ -19,6 +19,14 @@ import { Button } from '../../../components/ui/Button';
 
 const DELIVERY_STEPS = ['PENDING', 'CONFIRMED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED'];
 const PICKUP_STEPS = ['PENDING', 'CONFIRMED', 'PREPARING', 'READY_FOR_PICKUP', 'DELIVERED'];
+const CANCEL_WINDOW_MS = 60 * 1000;
+
+function formatCountdown(ms) {
+  const secs = Math.max(0, Math.ceil(ms / 1000));
+  const mins = Math.floor(secs / 60);
+  const rem = secs % 60;
+  return `${mins}:${String(rem).padStart(2, '0')}`;
+}
 
 const STEP_LABELS = {
   PENDING: { en: 'Placed', ta: 'பதிவு' },
@@ -35,13 +43,23 @@ export function AccountOrdersModal({
   customer,
   orders,
   loadingOrders,
+  cancellingOrderId = null,
   onRefreshOrders,
   onReorder,
+  onCancelOrder,
   onSaveAddress,
 }) {
   const { t, lang, productName } = useLanguage();
   const [activeTab, setActiveTab] = useState('orders'); // orders | profile
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [addingAddr, setAddingAddr] = useState(false);
+
+  useEffect(() => {
+    if (!open || activeTab !== 'orders') return undefined;
+    setNowMs(Date.now());
+    const timer = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [open, activeTab]);
   const [savingAddr, setSavingAddr] = useState(false);
   const [addrForm, setAddrForm] = useState({
     label: 'Home',
@@ -161,6 +179,11 @@ export function AccountOrdersModal({
                 const steps = o.fulfillmentType === 'PICKUP' ? PICKUP_STEPS : DELIVERY_STEPS;
                 const currentIdx = steps.indexOf(o.status);
                 const isCancelled = o.status === 'CANCELLED';
+                const createdMs = new Date(o.createdAt).getTime();
+                const elapsedMs = Number.isFinite(createdMs) ? nowMs - createdMs : Infinity;
+                const remainingMs = Math.max(0, CANCEL_WINDOW_MS - Math.max(0, elapsedMs));
+                const isCancellableStatus = !['CANCELLED', 'DELIVERED', 'OUT_FOR_DELIVERY', 'READY_FOR_PICKUP'].includes(o.status);
+                const canCancel = isCancellableStatus && elapsedMs >= 0 && remainingMs > 0;
                 return (
                   <div
                     key={o.id}
@@ -245,6 +268,19 @@ export function AccountOrdersModal({
                       </div>
                       <div className="flex items-center gap-2.5 shrink-0">
                         <span className="font-mono-num font-bold text-sm">{formatINR(o.totalAmount)}</span>
+                        {!isCancelled && (
+                          <Button
+                            size="sm"
+                            variant="danger"
+                            disabled={!canCancel || (cancellingOrderId !== null && cancellingOrderId !== o.id)}
+                            loading={cancellingOrderId === o.id}
+                            onClick={() => onCancelOrder?.(o)}
+                            title={canCancel ? t('shop.cancelOrderWindowHint') : t('shop.cancelOrderExpired')}
+                          >
+                            <XmarkCircle className="h-3 w-3" />{' '}
+                            {canCancel ? `${t('shop.cancelOrder')} (${formatCountdown(remainingMs)})` : t('shop.cancelOrder')}
+                          </Button>
+                        )}
                         <Button size="sm" variant="secondary" onClick={() => onReorder(o)}>
                           <Redo className="h-3 w-3" /> {t('shop.reorder')}
                         </Button>

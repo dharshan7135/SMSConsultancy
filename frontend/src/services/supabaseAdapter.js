@@ -371,6 +371,14 @@ export async function supabaseApiAdapter(config) {
     return wrapSuccess(res, config);
   }
 
+  const cancelOrderMatch = path.match(/^\/storefront\/orders\/(\d+)\/cancel$/);
+  if (method === 'POST' && cancelOrderMatch) {
+    const res = await callEdge('POST', path, body, token, config);
+    lastSnapshotAt = 0;
+    broadcastSyncPulse();
+    return wrapSuccess(res, config);
+  }
+
   const isMutating = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
 
   // Parallel fast-path for GET reads (shares inflightSnapshot without serial queuing)

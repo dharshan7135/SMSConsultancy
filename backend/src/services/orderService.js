@@ -410,6 +410,111 @@ async function listCustomerOrders(customerId) {
   });
 }
 
+async function cancelCustomerOrder(customerId, orderId, payload = {}) {
+  return prisma.$transaction(async (tx) => {
+    const order = await tx.onlineOrder.findFirst({
+      where: { id: Number(orderId), customerId: Number(customerId) },
+      include: { items: true, customer: true },
+    });
+    if (!order) throw new AppError('Order not found.', 404);
+    if (order.status === 'CANCELLED') {
+      throw new AppError('Order is already cancelled.', 400);
+    }
+    if (['DELIVERED', 'OUT_FOR_DELIVERY', 'READY_FOR_PICKUP'].includes(order.status)) {
+      throw new AppError('Order can no longer be cancelled at this stage.', 400);
+    }
+    const createdMs = new Date(order.createdAt).getTime();
+    if (!Number.isFinite(createdMs) || Date.now() - createdMs > 60 * 1000) {
+      throw new AppError('Order cancellation is only allowed within 1 minute of placing it.', 400);
+    }
+
+    const reason = String(payload.reason || 'Cancelled by customer within 1 minute').slice(0, 300);
+
+    if (order.saleId) {
+      const linkedSale = await tx.sale.findUnique({
+        where: { id: order.saleId },
+        include: { items: true },
+      });
+      if (linkedSale && linkedSale.status !== 'CANCELLED') {
+        await tx.sale.update({
+          where: { id: linkedSale.id },
+          data: {
+            status: 'CANCELLED',
+            cancelledAt: new Date(),
+            cancelReason: reason,
+          },
+        });
+        await tx.payment.updateMany({
+          where: { saleId: linkedSale.id, status: 'PAID' },
+          data: { status: 'REFUNDED' },
+        });
+        for (const sItem of linkedSale.items) {
+          if (sItem.batchId) {
+            const batch = await tx.productBatch.findUnique({ where: { id: sItem.batchId } });
+            if (batch) {
+              const nextAvail = Number((Number(batch.availableQty) + Number(sItem.quantity)).toFixed(3));
+              await tx.productBatch.update({
+                where: { id: batch.id },
+                data: { availableQty: nextAvail, status: 'ACTIVE' },
+              });
+              await tx.inventoryTransaction.create({
+                data: {
+                  productId: sItem.productId,
+                  batchId: batch.id,
+                  type: 'SALE_RETURN',
+                  quantityChange: Number(sItem.quantity),
+                  balanceAfter: nextAvail,
+                  unitCost: batch.costPrice,
+                  location: batch.location,
+                  referenceType: 'ONLINE_ORDER',
+                  referenceId: order.id,
+                  reason: `Customer cancelled order ${order.orderNumber}`,
+                },
+              });
+            }
+          }
+        }
+      }
+    } else if (['CONFIRMED', 'PREPARING'].includes(order.status)) {
+      await releaseOrderStock(tx, order);
+    }
+
+    const updated = await tx.onlineOrder.update({
+      where: { id: order.id },
+      data: {
+        status: 'CANCELLED',
+        cancelledAt: new Date(),
+        cancellationReason: reason,
+        paymentStatus: order.paymentStatus === 'PAID' ? 'REFUNDED' : order.paymentStatus,
+      },
+      include: {
+        address: true,
+        items: { include: { product: { select: { id: true, name: true, imageUrl: true, unit: true } } } },
+      },
+    });
+
+    await createNotification(
+      {
+        category: 'ONLINE_ORDER',
+        severity: 'WARNING',
+        title: `Order Cancelled by Customer: ${order.orderNumber}`,
+        message: `${order.customer?.fullName || 'Customer'} cancelled ${order.orderNumber} within the 1-minute window. Stock restored.`,
+        entityType: 'ONLINE_ORDER',
+        entityId: order.id,
+        metadata: {
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          customerId: order.customerId,
+          customerName: order.customer?.fullName || 'Customer',
+        },
+      },
+      tx
+    );
+
+    return updated;
+  });
+}
+
 async function listAdminOnlineOrders(query = {}) {
   const { page, limit, skip } = parsePagination(query);
   const where = {};
@@ -829,6 +934,7 @@ module.exports = {
   addCustomerAddress,
   placeOnlineOrder,
   listCustomerOrders,
+  cancelCustomerOrder,
   listAdminOnlineOrders,
   updateOrderStatus,
 };

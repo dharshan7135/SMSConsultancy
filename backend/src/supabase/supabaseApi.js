@@ -824,6 +824,192 @@ async function handle(req, res) {
       });
     }
 
+    const storefrontCancelMatch = path.match(/^\/storefront\/orders\/(\d+)\/cancel$/);
+    if (method === 'POST' && storefrontCancelMatch) {
+      if (!authPayload || authPayload.type !== 'customer') {
+        return json({ success: false, message: 'Customer authentication required.' }, 401);
+      }
+      const cid = Number(authPayload.customerId);
+      const orderId = Number(storefrontCancelMatch[1]);
+      const order = (db.onlineOrders || []).find((o) => o.id === orderId && o.customerId === cid);
+      if (!order) return json({ success: false, message: 'Order not found.' }, 404);
+      if (order.status === 'CANCELLED') {
+        return json({ success: false, message: 'Order is already cancelled.' }, 400);
+      }
+      if (['DELIVERED', 'OUT_FOR_DELIVERY', 'READY_FOR_PICKUP'].includes(order.status)) {
+        return json({ success: false, message: 'Order can no longer be cancelled at this stage.' }, 400);
+      }
+      const createdMs = new Date(order.createdAt).getTime();
+      if (!Number.isFinite(createdMs) || Date.now() - createdMs > 60 * 1000) {
+        return json({ success: false, message: 'Order cancellation is only allowed within 1 minute of placing it.' }, 400);
+      }
+
+      const nowIso = new Date().toISOString();
+      const reason = String(body.reason || 'Cancelled by customer within 1 minute').slice(0, 300);
+      const cust = (db.customers || []).find((c) => c.id === cid);
+
+      if (order.saleId) {
+        const linkedSale = (db.sales || []).find((s) => s.id === order.saleId);
+        if (linkedSale && linkedSale.status !== 'CANCELLED') {
+          const updatedPayments = (linkedSale.payments || []).map((p) =>
+            p.status === 'PAID' ? { ...p, status: 'REFUNDED' } : p.status === 'PENDING' ? { ...p, status: 'CANCELLED' } : p
+          );
+          const { error: sErr } = await supabase
+            .from('sales')
+            .update({
+              status: 'CANCELLED',
+              cancelledAt: nowIso,
+              cancelReason: reason,
+              payments: updatedPayments,
+            })
+            .eq('id', linkedSale.id);
+          if (sErr) throw sErr;
+        }
+
+        let txnIdSeq = nextId(db.inventoryTransactions || []);
+        const batchesById = new Map((db.batches || []).map((b) => [b.id, b]));
+        const updatedBatches = new Map();
+        const invTxnsByProduct = new Map();
+
+        for (const it of order.items || []) {
+          let remainingRestore = roundQty(Number(it.quantity));
+          const outTxns = (db.inventoryTransactions || []).filter(
+            (t) =>
+              t.referenceType === 'ONLINE_ORDER' &&
+              t.referenceId === order.id &&
+              t.productId === it.productId &&
+              t.type === 'SALE_OUT'
+          );
+          for (const txn of outTxns) {
+            if (remainingRestore <= 0) break;
+            const batch = batchesById.get(txn.batchId);
+            if (!batch) continue;
+            const addBack = Math.min(remainingRestore, Math.abs(Number(txn.quantityChange || 0)));
+            batch.availableQty = roundQty(Number(batch.availableQty || 0) + addBack);
+            if (batch.availableQty > 0 && batch.status === 'DEPLETED') batch.status = 'ACTIVE';
+            remainingRestore = roundQty(remainingRestore - addBack);
+            updatedBatches.set(batch.id, batch);
+            if (!invTxnsByProduct.has(it.productId)) invTxnsByProduct.set(it.productId, []);
+            invTxnsByProduct.get(it.productId).push({
+              id: txnIdSeq++,
+              productId: it.productId,
+              batchId: batch.id,
+              type: 'RETURN',
+              quantityChange: addBack,
+              balanceAfter: batch.availableQty,
+              unitCost: Number(batch.costPrice || 0),
+              location: batch.location || 'MAIN_STORE',
+              referenceType: 'ONLINE_ORDER_CANCEL',
+              referenceId: order.id,
+              reason: `Customer cancelled order ${order.orderNumber}`,
+              createdById: null,
+              createdAt: nowIso,
+              isDemo: false,
+            });
+          }
+          if (remainingRestore > 0) {
+            const fallback =
+              (db.batches || []).find((b) => b.productId === it.productId && b.status === 'ACTIVE') ||
+              (db.batches || []).find((b) => b.productId === it.productId);
+            if (fallback) {
+              fallback.availableQty = roundQty(Number(fallback.availableQty || 0) + remainingRestore);
+              if (fallback.availableQty > 0 && fallback.status === 'DEPLETED') fallback.status = 'ACTIVE';
+              updatedBatches.set(fallback.id, fallback);
+              if (!invTxnsByProduct.has(it.productId)) invTxnsByProduct.set(it.productId, []);
+              invTxnsByProduct.get(it.productId).push({
+                id: txnIdSeq++,
+                productId: it.productId,
+                batchId: fallback.id,
+                type: 'RETURN',
+                quantityChange: remainingRestore,
+                balanceAfter: fallback.availableQty,
+                unitCost: Number(fallback.costPrice || 0),
+                location: fallback.location || 'MAIN_STORE',
+                referenceType: 'ONLINE_ORDER_CANCEL',
+                referenceId: order.id,
+                reason: `Customer cancelled order ${order.orderNumber}`,
+                createdById: null,
+                createdAt: nowIso,
+                isDemo: false,
+              });
+            }
+          }
+        }
+
+        for (const batch of updatedBatches.values()) {
+          const { error: bErr } = await supabase
+            .from('product_batches')
+            .update({ availableQty: batch.availableQty, status: batch.status })
+            .eq('id', batch.id);
+          if (bErr) throw bErr;
+        }
+        for (const [productId, txns] of invTxnsByProduct.entries()) {
+          const { data: prodRow, error: pErr } = await supabase
+            .from('products')
+            .select('inventoryTransactions')
+            .eq('id', productId)
+            .single();
+          if (pErr) throw pErr;
+          const merged = [...(prodRow.inventoryTransactions || []), ...txns];
+          const { error: tErr } = await supabase.from('products').update({ inventoryTransactions: merged }).eq('id', productId);
+          if (tErr) throw tErr;
+        }
+      } else if (['CONFIRMED', 'PREPARING'].includes(order.status)) {
+        for (const it of order.items || []) {
+          const batch = (db.batches || []).find((b) => b.productId === it.productId && Number(b.reservedQty || 0) > 0);
+          if (batch) {
+            const release = Math.min(Number(it.quantity), Number(batch.reservedQty || 0));
+            const nextResv = roundQty(Number(batch.reservedQty || 0) - release);
+            const nextAvail = roundQty(Number(batch.availableQty || 0) + release);
+            const { error: bErr } = await supabase
+              .from('product_batches')
+              .update({ reservedQty: nextResv, availableQty: nextAvail })
+              .eq('id', batch.id);
+            if (bErr) throw bErr;
+          }
+        }
+      }
+
+      const nextPaymentStatus = order.paymentStatus === 'PAID' ? 'REFUNDED' : order.paymentStatus;
+      const { data: updatedOrder, error: oErr } = await supabase
+        .from('online_orders')
+        .update({ status: 'CANCELLED', cancellationReason: reason, paymentStatus: nextPaymentStatus })
+        .eq('id', order.id)
+        .select('*')
+        .single();
+      if (oErr) throw oErr;
+
+      const notifId = nextId(db.notifications || []);
+      await supabase.from('activity_logs').insert({
+        uid: `NOTIFICATION:${notifId}`,
+        id: notifId,
+        logType: 'NOTIFICATION',
+        category: 'ONLINE_ORDER',
+        severity: 'WARNING',
+        title: `Order Cancelled by Customer: ${order.orderNumber}`,
+        message: `${cust?.fullName || 'Customer'} cancelled ${order.orderNumber} within the 1-minute window. Stock has been restored.`,
+        entityType: 'ONLINE_ORDER',
+        entityId: order.id,
+        isRead: false,
+        isCompleted: false,
+        subtasks: [],
+        metadata: { orderId: order.id, orderNumber: order.orderNumber, customerId: cid, customerName: cust?.fullName || 'Customer' },
+        isDemo: false,
+        createdAt: nowIso,
+      });
+
+      const prodsMap = new Map((db.products || []).map((p) => [p.id, p]));
+      const addrMap = new Map((db.addresses || []).map((a) => [a.id, a]));
+      return json({
+        success: true,
+        data: {
+          ...updatedOrder,
+          address: updatedOrder.addressId ? addrMap.get(updatedOrder.addressId) || null : null,
+          items: (updatedOrder.items || []).map((it) => ({ ...it, product: prodsMap.get(it.productId) || null })),
+        },
+      });
+    }
+
     if (method === 'GET' && path === '/snapshot') {
       if (!authPayload || authPayload.type !== 'staff') {
         return json({ success: false, message: 'Authentication required.' }, 401);

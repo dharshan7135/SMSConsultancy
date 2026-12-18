@@ -94,6 +94,7 @@ export function StorefrontShell() {
   const [ordersOpen, setOrdersOpen] = useState(false);
   const [myOrders, setMyOrders] = useState([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
+  const [cancellingOrderId, setCancellingOrderId] = useState(null);
 
   // Checkout state
   const [fulfillmentType, setFulfillmentType] = useState('DELIVERY');
@@ -468,6 +469,35 @@ export function StorefrontShell() {
     }
   };
 
+  const handleCancelOrder = async (order) => {
+    if (!order?.id) return;
+    setCancellingOrderId(order.id);
+    try {
+      const res = await shopApi.post(`/storefront/orders/${order.id}/cancel`, {
+        reason: 'Cancelled by customer within 1 minute',
+      });
+      const updated = res.data?.data;
+      setMyOrders((prev) =>
+        prev.map((o) =>
+          o.id === order.id
+            ? {
+                ...o,
+                status: 'CANCELLED',
+                cancellationReason: updated?.cancellationReason || 'Cancelled by customer within 1 minute',
+              }
+            : o
+        )
+      );
+      toast.success(t('shop.orderCancelledSuccess', { orderNumber: order.orderNumber }));
+      loadCatalog({ silent: true });
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+      loadMyOrders();
+    } finally {
+      setCancellingOrderId(null);
+    }
+  };
+
   const handleSaveAddress = async (addrPayload) => {
     try {
       const res = await shopApi.post('/storefront/addresses', {
@@ -777,8 +807,10 @@ export function StorefrontShell() {
           customer={customer}
           orders={myOrders}
           loadingOrders={loadingOrders}
+          cancellingOrderId={cancellingOrderId}
           onRefreshOrders={loadMyOrders}
           onReorder={handleReorder}
+          onCancelOrder={handleCancelOrder}
           onSaveAddress={handleSaveAddress}
         />
       </div>

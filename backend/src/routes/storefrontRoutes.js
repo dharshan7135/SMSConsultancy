@@ -19,5 +19,6 @@ router.get('/me', authenticateCustomer, orderController.profile);
 router.post('/addresses', authenticateCustomer, validate(addressSchema), orderController.addAddress);
 router.post('/orders', authenticateCustomer, validate(placeOnlineOrderSchema), orderController.placeOrder);
 router.get('/orders', authenticateCustomer, orderController.myOrders);
+router.post('/orders/:id/cancel', authenticateCustomer, orderController.cancelMyOrder);
 
 module.exports = router;
