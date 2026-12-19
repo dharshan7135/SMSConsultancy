@@ -127,7 +127,7 @@ export const TRANSLATIONS = {
       lowStock: 'Low Stock',
       outOfStock: 'Out of Stock',
       expiringExp: 'Expiring / Exp',
-      supplierBoardTitle: 'Supplier Order Updates (Jira Board)',
+      supplierBoardTitle: 'Supplier Order Updates (Kanban Board)',
       supplierBoardSub: 'Manual supplier procurement stages & delivery verification',
       openBoard: 'Open Board →',
       toOrder: 'To Order',

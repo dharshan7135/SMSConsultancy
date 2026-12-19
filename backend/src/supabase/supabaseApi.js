@@ -174,15 +174,19 @@ async function handle(req, res) {
     if (method === 'POST' && path === '/auth/login') {
       const identifier = String(body.email || '').trim().toLowerCase();
       const password = String(body.password || '');
-      const [{ data: settingsRows, error: stErr }, { data: userRows, error: uErr }, { data: maxAuditRows }] =
+      const [{ data: settingsRows, error: stErr }, { data: userRows, error: uErr }, { data: maxAuditRows }, rolesTableRes] =
         await Promise.all([
           supabase.from('store_settings').select('id, roles').limit(1),
           supabase.from('users').select('*').limit(1000),
           supabase.from('activity_logs').select('id').eq('logType', 'AUDIT').order('id', { ascending: false }).limit(1),
+          supabase.from('roles').select('*').order('id', { ascending: true }).limit(100),
         ]);
       if (stErr) throw stErr;
       if (uErr) throw uErr;
-      const roles = settingsRows?.[0]?.roles || [];
+      const roles =
+        !rolesTableRes.error && Array.isArray(rolesTableRes.data) && rolesTableRes.data.length > 0
+          ? rolesTableRes.data
+          : settingsRows?.[0]?.roles || [];
       const user = (userRows || []).find(
         (u) =>
           String(u.email).toLowerCase() === identifier ||
@@ -223,15 +227,20 @@ async function handle(req, res) {
       if (!authPayload || authPayload.type !== 'staff') {
         return json({ success: false, message: 'Authentication required.' }, 401);
       }
-      const [{ data: settingsRows, error: stErr }, { data: userRows, error: uErr }] = await Promise.all([
+      const [{ data: settingsRows, error: stErr }, { data: userRows, error: uErr }, rolesTableRes] = await Promise.all([
         supabase.from('store_settings').select('id, roles').limit(1),
         supabase.from('users').select('*').eq('id', Number(authPayload.userId)).limit(1),
+        supabase.from('roles').select('*').order('id', { ascending: true }).limit(100),
       ]);
       if (stErr) throw stErr;
       if (uErr) throw uErr;
       const user = userRows?.[0];
       if (!user || !user.isActive) return json({ success: false, message: 'Session invalid.' }, 401);
-      return json({ success: true, data: buildStaffProfile({ roles: settingsRows?.[0]?.roles || [] }, user) });
+      const roles =
+        !rolesTableRes.error && Array.isArray(rolesTableRes.data) && rolesTableRes.data.length > 0
+          ? rolesTableRes.data
+          : settingsRows?.[0]?.roles || [];
+      return json({ success: true, data: buildStaffProfile({ roles }, user) });
     }
 
     if (method === 'POST' && path === '/auth/change-password') {
@@ -332,6 +341,235 @@ async function handle(req, res) {
         })),
       }));
       return json({ success: true, data: orders });
+    }
+
+    // Fast-path: Update Staff Role / Status / Details directly in public.users (avoids loading all 15 tables)
+    const empUpdateMatch = path.match(/^\/employees\/(\d+)$/);
+    if (method === 'PUT' && empUpdateMatch) {
+      if (!authPayload || authPayload.type !== 'staff') {
+        return json({ success: false, message: 'Authentication required.' }, 401);
+      }
+      const empId = Number(empUpdateMatch[1]);
+      const [
+        { data: actorRows, error: actorErr },
+        { data: targetRows, error: targetErr },
+        rolesTableRes,
+        { data: settingsRows, error: stErr },
+        { data: maxAuditRows },
+      ] = await Promise.all([
+        supabase.from('users').select('id, fullName, roleId, isActive').eq('id', Number(authPayload.userId)).limit(1),
+        supabase.from('users').select('*').eq('employeeId', empId).limit(1),
+        supabase.from('roles').select('*').order('id', { ascending: true }).limit(100),
+        supabase.from('store_settings').select('id, roles').limit(1),
+        supabase.from('activity_logs').select('id').eq('logType', 'AUDIT').order('id', { ascending: false }).limit(1),
+      ]);
+      if (actorErr) throw actorErr;
+      if (targetErr) throw targetErr;
+      if (stErr) throw stErr;
+
+      const rolesList =
+        !rolesTableRes.error && Array.isArray(rolesTableRes.data) && rolesTableRes.data.length > 0
+          ? rolesTableRes.data
+          : settingsRows?.[0]?.roles || [];
+      const actor = actorRows?.[0];
+      const actorProfile = actor && actor.isActive ? buildStaffProfile({ roles: rolesList }, actor) : null;
+      if (!actorProfile || (actorProfile.role !== 'SUPER_ADMIN' && !actorProfile.permissions.includes('employees.manage'))) {
+        return json({ success: false, message: 'Permission denied.' }, 403);
+      }
+
+      let targetUser = targetRows?.[0];
+      if (!targetUser) {
+        const { data: fallbackRows } = await supabase.from('users').select('*').eq('id', empId).limit(1);
+        targetUser = fallbackRows?.[0];
+      }
+      if (!targetUser) {
+        return json({ success: false, message: 'Employee not found.' }, 404);
+      }
+
+      const prevRole = rolesList.find((r) => Number(r.id) === Number(targetUser.roleId)) || null;
+      let nextRole = prevRole;
+      const updates = {};
+
+      if (body.isActive !== undefined) {
+        updates.isActive = Boolean(body.isActive);
+      }
+      if (body.status) {
+        updates.empStatus = String(body.status);
+      }
+      if (body.salary !== undefined) {
+        updates.salary = Number(body.salary);
+      }
+      if (body.department !== undefined) {
+        updates.department = String(body.department);
+      }
+      if (body.roleId !== undefined) {
+        const nextRoleId = Number(body.roleId);
+        const foundRole = rolesList.find((r) => Number(r.id) === nextRoleId);
+        if (!foundRole) {
+          return json({ success: false, message: 'Role not found.' }, 404);
+        }
+        if (foundRole.name === 'SUPER_ADMIN' && prevRole?.name !== 'SUPER_ADMIN') {
+          return json({ success: false, message: 'Cannot assign SUPER_ADMIN role.' }, 400);
+        }
+        nextRole = foundRole;
+        updates.roleId = nextRoleId;
+        if (
+          !body.designation &&
+          (!targetUser.designation ||
+            targetUser.designation === 'Staff' ||
+            targetUser.designation === prevRole?.displayName ||
+            targetUser.designation === prevRole?.name)
+        ) {
+          updates.designation = foundRole.displayName || foundRole.name;
+        }
+      }
+      if (body.designation !== undefined && body.designation !== '') {
+        updates.designation = String(body.designation);
+      }
+
+      const extendedUpdates = {
+        ...updates,
+        ...(nextRole ? { roleName: nextRole.name, roleDisplayName: nextRole.displayName } : {}),
+        updatedAt: new Date().toISOString(),
+      };
+
+      let updatedRow = null;
+      const { data: extData, error: extErr } = await supabase
+        .from('users')
+        .update(extendedUpdates)
+        .eq('id', targetUser.id)
+        .select('*')
+        .single();
+
+      if (extErr) {
+        const msg = String(extErr.message || '');
+        if (msg.includes('column') || msg.includes('schema cache') || extErr.code === 'PGRST204' || extErr.code === '42703') {
+          const { data: baseData, error: baseErr } = await supabase
+            .from('users')
+            .update(updates)
+            .eq('id', targetUser.id)
+            .select('*')
+            .single();
+          if (baseErr) throw baseErr;
+          updatedRow = baseData;
+        } else {
+          throw extErr;
+        }
+      } else {
+        updatedRow = extData;
+      }
+
+      const nextAuditId = (Number(maxAuditRows?.[0]?.id) || 0) + 1;
+      const summary =
+        body.roleId !== undefined && nextRole
+          ? `Changed role for ${updatedRow.fullName} to ${nextRole.displayName}`
+          : `Updated status for ${updatedRow.fullName}`;
+      await supabase.from('activity_logs').insert({
+        uid: `AUDIT:${nextAuditId}`,
+        id: nextAuditId,
+        logType: 'AUDIT',
+        userId: actor.id,
+        action: 'UPDATE',
+        module: 'EMPLOYEES',
+        summary,
+        isDemo: false,
+        createdAt: new Date().toISOString(),
+      });
+
+      return json({
+        success: true,
+        data: {
+          id: updatedRow.employeeId ?? updatedRow.id,
+          employeeCode: updatedRow.employeeCode || `EMP-${String(updatedRow.employeeId ?? updatedRow.id).padStart(3, '0')}`,
+          userId: updatedRow.id,
+          designation: updatedRow.designation || nextRole?.displayName || 'Staff',
+          department: updatedRow.department || 'Operations',
+          salary: updatedRow.salary ?? 0,
+          status: updatedRow.empStatus || 'ACTIVE',
+          isDemo: Boolean(updatedRow.isDemo),
+          user: {
+            id: updatedRow.id,
+            fullName: updatedRow.fullName,
+            email: updatedRow.email,
+            phone: updatedRow.phone,
+            isActive: updatedRow.isActive,
+            lastLoginAt: updatedRow.lastLoginAt,
+            roleId: updatedRow.roleId,
+            role: nextRole,
+          },
+        },
+      });
+    }
+
+    // Fast-path: Update Role Permissions directly in public.roles & store_settings.roles
+    const rolePermMatch = path.match(/^\/employees\/roles\/(\d+)\/permissions$/);
+    if (method === 'PUT' && rolePermMatch) {
+      if (!authPayload || authPayload.type !== 'staff') {
+        return json({ success: false, message: 'Authentication required.' }, 401);
+      }
+      const roleId = Number(rolePermMatch[1]);
+      const [
+        { data: actorRows, error: actorErr },
+        { data: settingsRows, error: stErr },
+        rolesTableRes,
+        { data: maxAuditRows },
+      ] = await Promise.all([
+        supabase.from('users').select('id, fullName, roleId, isActive').eq('id', Number(authPayload.userId)).limit(1),
+        supabase.from('store_settings').select('id, roles, permissions').limit(1),
+        supabase.from('roles').select('*').order('id', { ascending: true }).limit(100),
+        supabase.from('activity_logs').select('id').eq('logType', 'AUDIT').order('id', { ascending: false }).limit(1),
+      ]);
+      if (actorErr) throw actorErr;
+      if (stErr) throw stErr;
+
+      const settingsRow = settingsRows?.[0] || { id: 1, roles: [], permissions: [] };
+      const rolesList =
+        !rolesTableRes.error && Array.isArray(rolesTableRes.data) && rolesTableRes.data.length > 0
+          ? rolesTableRes.data
+          : settingsRow.roles || [];
+      const actor = actorRows?.[0];
+      const actorProfile = actor && actor.isActive ? buildStaffProfile({ roles: rolesList }, actor) : null;
+      if (!actorProfile || (actorProfile.role !== 'SUPER_ADMIN' && !actorProfile.permissions.includes('settings.manage'))) {
+        return json({ success: false, message: 'Permission denied.' }, 403);
+      }
+
+      const targetRole = rolesList.find((r) => Number(r.id) === roleId);
+      if (!targetRole) return json({ success: false, message: 'Role not found.' }, 404);
+      if (targetRole.name === 'SUPER_ADMIN') {
+        return json({ success: false, message: 'Super Admin permissions cannot be restricted.' }, 400);
+      }
+
+      const nextPerms = Array.isArray(body.permissionCodes) ? [...body.permissionCodes] : targetRole.permissionCodes || [];
+      const nextRoles = rolesList.map((r) => (Number(r.id) === roleId ? { ...r, permissionCodes: nextPerms } : r));
+
+      const tasks = [
+        supabase.from('store_settings').update({ roles: nextRoles }).eq('id', settingsRow.id || 1),
+      ];
+      if (!rolesTableRes.error) {
+        tasks.push(
+          supabase.from('roles').update({ permissionCodes: nextPerms, updatedAt: new Date().toISOString() }).eq('id', roleId)
+        );
+      }
+      const nextAuditId = (Number(maxAuditRows?.[0]?.id) || 0) + 1;
+      tasks.push(
+        supabase.from('activity_logs').insert({
+          uid: `AUDIT:${nextAuditId}`,
+          id: nextAuditId,
+          logType: 'AUDIT',
+          userId: actor.id,
+          action: 'UPDATE',
+          module: 'ROLES',
+          summary: `Updated permissions for ${targetRole.displayName}`,
+          isDemo: false,
+          createdAt: new Date().toISOString(),
+        })
+      );
+      await Promise.all(tasks);
+
+      return json({
+        success: true,
+        data: { roles: nextRoles, permissions: settingsRow.permissions || [] },
+      });
     }
 
     const db = await loadDbFromSupabase(supabase);

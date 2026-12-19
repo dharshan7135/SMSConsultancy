@@ -73,6 +73,15 @@ export function StorefrontProductPage() {
   const [activeSlide, setActiveSlide] = useState(0); // 0: image, 1: freshness card, 2: pricing card
   const [activeTab, setActiveTab] = useState('detail'); // detail | pricing | return | delivery
   const [zoom, setZoom] = useState({ active: false, cx: 50, cy: 50 });
+  const [maximized, setMaximized] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape') setMaximized(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [maximized]);
 
   const product = useMemo(
     () => catalog.products.find((p) => String(p.id) === String(id)) || null,
@@ -282,7 +291,7 @@ export function StorefrontProductPage() {
                     <img
                       src={getProductImageUrl(product)}
                       alt={productName(product)}
-                      className={`max-h-72 sm:max-h-80 w-auto object-contain transition-opacity duration-150 ${!product.inStock ? 'opacity-55 grayscale-[35%]' : ''}`}
+                      className={`max-h-72 sm:max-h-80 w-auto object-contain transition-opacity duration-150 ${!product.inStock ? 'opacity-55 grayscale-[35%]' : ''}`} onClick={() => setMaximized(!maximized)}
                     />
 
                     {zoom.active && (
@@ -310,6 +319,20 @@ export function StorefrontProductPage() {
                       </div>
                     </div>
                   )}
+                </div>
+              )}
+              {maximized && (
+                <div
+                  className="fixed inset-0 z-50 flex items-center justify-center"
+                  onClick={() => setMaximized(false)}
+                  style={{ backgroundColor: 'rgba(0,0,0,0.8)' }}
+                >
+                  <img
+                    src={getProductImageUrl(product)}
+                    alt={productName(product)}
+                    className={`max-w-full max-h-full object-contain cursor-zoom-out text-white`}
+                    onClick={(e) => e.stopPropagation()}
+                  />
                 </div>
               )}
 

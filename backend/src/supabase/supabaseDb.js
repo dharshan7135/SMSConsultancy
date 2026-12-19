@@ -4,7 +4,7 @@ const SETTINGS_COLS = [
   'loyaltyPointsPer100', 'loyaltyPointValueInr', 'loyaltyMinRedeemPoints',
   'lowStockDefault', 'expiryAlertDays', 'deliveryFee', 'freeDeliveryThreshold', 'updatedAt',
 ];
-const USER_COLS = ['id', 'email', 'passwordHash', 'fullName', 'phone', 'roleId', 'isActive', 'lastLoginAt', 'isDemo', 'createdAt'];
+const USER_COLS = ['id', 'email', 'passwordHash', 'fullName', 'phone', 'roleId', 'roleName', 'roleDisplayName', 'isActive', 'lastLoginAt', 'isDemo', 'createdAt'];
 const CUSTOMER_COLS = ['id', 'customerCode', 'fullName', 'phone', 'email', 'passwordHash', 'creditLimit', 'isActive', 'isDemo', 'createdAt'];
 const PRODUCT_COLS = [
   'id', 'name', 'nameTa', 'sku', 'barcode', 'categoryId', 'brandId', 'unitId', 'description',
@@ -75,7 +75,7 @@ async function loadDbFromSupabase(supabase) {
   const [
     settingsRows, userRows, customerRows, productRows, supplierRows,
     purchaseOrderRows, saleRows, quotationRows, onlineOrderRows, batchRows, expenseRows, activityRows,
-    attendanceRows, payrollRows, workLogRows,
+    attendanceRows, payrollRows, workLogRows, rolesResult,
   ] = await Promise.all([
     selectAll(supabase, 'store_settings'),
     selectAll(supabase, 'users'),
@@ -92,6 +92,7 @@ async function loadDbFromSupabase(supabase) {
     selectAll(supabase, 'employee_attendance'),
     selectAll(supabase, 'employee_payroll'),
     selectAll(supabase, 'employee_work_logs'),
+    supabase.from('roles').select('*').order('id', { ascending: true }).limit(100),
   ]);
 
   const db = {
@@ -132,7 +133,9 @@ async function loadDbFromSupabase(supabase) {
   if (settingsRow) {
     db.settings = { ...pickCols(settingsRow, SETTINGS_COLS), id: 1 };
     db.permissions = settingsRow.permissions || [];
-    db.roles = settingsRow.roles || [];
+    db.roles = (!rolesResult?.error && Array.isArray(rolesResult?.data) && rolesResult.data.length > 0)
+      ? rolesResult.data
+      : (settingsRow.roles || []);
     db.categories = settingsRow.categories || [];
     db.brands = settingsRow.brands || [];
     db.units = settingsRow.units || [];
@@ -223,10 +226,17 @@ function assembleSettingsRow(db) {
   };
 }
 
-function assembleUserRow(db, user) {
+function assembleUserRow(db, user, includeRoleFields = false) {
   const emp = (db.employees || []).find((e) => Number(e.userId) === Number(user.id));
+  const role = (db.roles || []).find((r) => Number(r.id) === Number(user.roleId));
   return {
     ...pickCols(user, USER_COLS),
+    ...(includeRoleFields
+      ? {
+          roleName: role?.name ?? null,
+          roleDisplayName: role?.displayName ?? null,
+        }
+      : {}),
     employeeId: emp ? emp.id : null,
     employeeCode: emp ? emp.employeeCode || null : null,
     designation: emp ? emp.designation || null : null,
@@ -372,10 +382,25 @@ async function syncChangesToSupabase(supabase, beforeDb, afterDb, forceReplaceAl
     await upsertChunked(supabase, 'store_settings', [{ ...assembleSettingsRow(afterDb), updatedAt: new Date().toISOString() }]);
   }
 
+  const hasRoleNameCol = (beforeDb.users || []).some((u) => u && 'roleName' in u);
   await syncAssembledRows(supabase, 'users',
-    (beforeDb.users || []).map((u) => assembleUserRow(beforeDb, u)),
-    (afterDb.users || []).map((u) => assembleUserRow(afterDb, u)),
+    (beforeDb.users || []).map((u) => assembleUserRow(beforeDb, u, hasRoleNameCol)),
+    (afterDb.users || []).map((u) => assembleUserRow(afterDb, u, hasRoleNameCol)),
     { forceReplaceAll });
+
+  const { error: rolesProbeErr } = await supabase.from('roles').select('id').limit(1);
+  if (!rolesProbeErr && Array.isArray(afterDb.roles)) {
+    const roleRows = (afterDb.roles || []).map((r) => ({
+      id: r.id,
+      name: r.name,
+      displayName: r.displayName || r.name,
+      description: r.description ?? null,
+      isSystem: r.isSystem !== false,
+      permissionCodes: Array.isArray(r.permissionCodes) ? r.permissionCodes : [],
+      updatedAt: new Date().toISOString(),
+    }));
+    await syncAssembledRows(supabase, 'roles', beforeDb.roles || [], roleRows, { forceReplaceAll });
+  }
 
   await syncAssembledRows(supabase, 'customers',
     (beforeDb.customers || []).map((c) => assembleCustomerRow(beforeDb, c)),

@@ -333,6 +333,64 @@ export async function supabaseApiAdapter(config) {
     return wrapSuccess(res, config);
   }
 
+  const empUpdateMatch = path.match(/^\/employees\/(\d+)$/);
+  if (method === 'PUT' && empUpdateMatch) {
+    const res = await callEdge('PUT', path, body, token, config);
+    const updatedEmp = res?.data;
+    if (mockBackendPromise && updatedEmp) {
+      const mb = await loadMockBackend();
+      const cache = mb.getDbCache();
+      if (cache) {
+        const empId = Number(empUpdateMatch[1]);
+        const nextEmployees = (cache.employees || []).map((e) =>
+          Number(e.id) === empId
+            ? {
+                ...e,
+                designation: updatedEmp.designation ?? e.designation,
+                department: updatedEmp.department ?? e.department,
+                salary: updatedEmp.salary ?? e.salary,
+                status: updatedEmp.status ?? e.status,
+              }
+            : e
+        );
+        const nextUsers = (cache.users || []).map((u) =>
+          Number(u.id) === Number(updatedEmp.userId)
+            ? {
+                ...u,
+                roleId: updatedEmp.user?.roleId ?? u.roleId,
+                roleName: updatedEmp.user?.role?.name ?? u.roleName,
+                roleDisplayName: updatedEmp.user?.role?.displayName ?? u.roleDisplayName,
+                isActive: updatedEmp.user?.isActive ?? u.isActive,
+              }
+            : u
+        );
+        mb.setDbCache({ ...cache, employees: nextEmployees, users: nextUsers });
+        lastSnapshotAt = Date.now();
+      }
+    } else {
+      lastSnapshotAt = 0;
+    }
+    broadcastSyncPulse();
+    return wrapSuccess(res, config);
+  }
+
+  const rolePermMatch = path.match(/^\/employees\/roles\/(\d+)\/permissions$/);
+  if (method === 'PUT' && rolePermMatch) {
+    const res = await callEdge('PUT', path, body, token, config);
+    if (mockBackendPromise && res?.data?.roles) {
+      const mb = await loadMockBackend();
+      const cache = mb.getDbCache();
+      if (cache) {
+        mb.setDbCache({ ...cache, roles: res.data.roles });
+        lastSnapshotAt = Date.now();
+      }
+    } else {
+      lastSnapshotAt = 0;
+    }
+    broadcastSyncPulse();
+    return wrapSuccess(res, config);
+  }
+
   if (method === 'GET' && path === '/storefront/catalog') {
     const res = await callEdge('GET', '/storefront/catalog', undefined, '', config);
     return wrapSuccess(res, config);

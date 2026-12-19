@@ -15,13 +15,24 @@ const createEmpSchema = z.object({
   salary: z.coerce.number().min(0).optional().nullable(),
 });
 
+const updateEmpSchema = z.object({
+  fullName: z.string().min(2).max(120).optional(),
+  phone: z.string().max(20).optional().nullable(),
+  roleId: z.coerce.number().int().positive().optional(),
+  designation: z.string().max(100).optional(),
+  department: z.string().max(100).optional(),
+  salary: z.coerce.number().min(0).optional().nullable(),
+  isActive: z.boolean().optional(),
+  status: z.string().optional(),
+});
+
 const router = express.Router();
 
 router.use(authenticate);
 
 router.get('/', authorize('employees.view'), employeeController.listEmployees);
 router.post('/', authorize('employees.manage'), validate(createEmpSchema), employeeController.createEmployee);
-router.put('/:id', authorize('employees.manage'), employeeController.updateEmployee);
+router.put('/:id', authorize('employees.manage'), validate(updateEmpSchema), employeeController.updateEmployee);
 router.get('/roles/all', authorize('employees.view', 'settings.manage'), employeeController.listRoles);
 router.put('/roles/:roleId/permissions', authorize('settings.manage', 'employees.manage'), employeeController.updateRolePermissions);
 router.get('/audit-logs', authorize('employees.view', 'settings.manage'), employeeController.listAuditLogs);

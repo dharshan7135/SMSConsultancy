@@ -5026,14 +5026,45 @@ async function dispatchRequest(config) {
     const emp = db.employees.find((e) => e.id === Number(empMatch[1]));
     if (!emp) throw new HttpError(404, 'Employee not found.');
     const u = db.users.find((x) => x.id === emp.userId);
+    const prevRole = db.roles.find((r) => r.id === Number(u?.roleId));
     if (u && body.isActive !== undefined) u.isActive = Boolean(body.isActive);
+    let nextRole = prevRole;
+    if (body.roleId) {
+      const role = db.roles.find((r) => r.id === Number(body.roleId));
+      if (!role) throw new HttpError(404, 'Role not found.');
+      if (role.name === 'SUPER_ADMIN' && prevRole?.name !== 'SUPER_ADMIN') {
+        throw new HttpError(400, 'Cannot assign SUPER_ADMIN role.');
+      }
+      u.roleId = Number(body.roleId);
+      nextRole = role;
+      if (
+        !body.designation &&
+        (!emp.designation || emp.designation === 'Staff' || emp.designation === prevRole?.displayName || emp.designation === prevRole?.name)
+      ) {
+        emp.designation = role.displayName || role.name;
+      }
+    }
     if (body.status) emp.status = body.status;
     if (body.salary !== undefined) emp.salary = Number(body.salary);
     if (body.designation) emp.designation = body.designation;
     if (body.department) emp.department = body.department;
-    addAudit(db, actor.id, 'UPDATE', 'EMPLOYEES', `Updated status for ${u?.fullName}`);
+    addAudit(
+      db,
+      actor.id,
+      'UPDATE',
+      'EMPLOYEES',
+      body.roleId && nextRole
+        ? `Changed role for ${u?.fullName} to ${nextRole.displayName}`
+        : `Updated status for ${u?.fullName}`
+    );
     saveDb(db);
-    return { success: true, data: emp };
+    return {
+      success: true,
+      data: {
+        ...emp,
+        user: u ? { id: u.id, fullName: u.fullName, email: u.email, phone: u.phone, isActive: u.isActive, roleId: u.roleId, role: nextRole } : null,
+      },
+    };
   }
 
   const rolePermMatch = path.match(/^\/employees\/roles\/(\d+)\/permissions$/);

@@ -93,9 +93,31 @@ async function updateEmployee(id, data, actorId, ipAddress) {
   const empId = Number(id);
   const existing = await prisma.employee.findUnique({
     where: { id: empId },
-    include: { user: true },
+    include: { user: { include: { role: true } } },
   });
   if (!existing) throw new AppError('Employee not found.', 404);
+
+  let nextRole = existing.user.role;
+  if (data.roleId) {
+    const foundRole = await prisma.role.findUnique({ where: { id: Number(data.roleId) } });
+    if (!foundRole) throw new AppError('Role not found.', 404);
+    if (foundRole.name === 'SUPER_ADMIN' && existing.user.role?.name !== 'SUPER_ADMIN') {
+      throw new AppError('Cannot assign SUPER_ADMIN role.', 400);
+    }
+    nextRole = foundRole;
+  }
+
+  let nextDesignation = data.designation ?? existing.designation;
+  if (
+    data.roleId &&
+    !data.designation &&
+    (!existing.designation ||
+      existing.designation === 'Staff' ||
+      existing.designation === existing.user.role?.displayName ||
+      existing.designation === existing.user.role?.name)
+  ) {
+    nextDesignation = nextRole.displayName;
+  }
 
   return prisma.$transaction(async (tx) => {
     await tx.user.update({
@@ -111,7 +133,7 @@ async function updateEmployee(id, data, actorId, ipAddress) {
     const updated = await tx.employee.update({
       where: { id: empId },
       data: {
-        designation: data.designation ?? existing.designation,
+        designation: nextDesignation,
         department: data.department ?? existing.department,
         salary: data.salary !== undefined ? data.salary : existing.salary,
         status: data.status ?? existing.status,
@@ -137,7 +159,9 @@ async function updateEmployee(id, data, actorId, ipAddress) {
         module: 'EMPLOYEES',
         entityType: 'EMPLOYEE',
         entityId: empId,
-        summary: `Updated employee ${updated.user.fullName}`,
+        summary: data.roleId
+          ? `Changed role for ${updated.user.fullName} to ${nextRole?.displayName}`
+          : `Updated employee ${updated.user.fullName}`,
         ipAddress,
       },
       tx

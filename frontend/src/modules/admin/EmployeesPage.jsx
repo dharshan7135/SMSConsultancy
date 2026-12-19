@@ -10,6 +10,13 @@ import {
   CheckCircle,
   Clock,
   Eye,
+  Lock,
+  Key,
+  EditPencil,
+  Trash,
+  Xmark,
+  WarningTriangle,
+  NavArrowRight,
 } from 'iconoir-react';
 import { api, getErrorMessage } from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
@@ -228,14 +235,25 @@ export function EmployeesPage() {
   };
 
   const toggleActive = async (emp) => {
+    const nextActive = !emp.user.isActive;
+    const nextStatus = nextActive ? 'ACTIVE' : 'INACTIVE';
+    const prevEmployees = employees;
+    const prevTracking = trackingRows;
+    setEmployees((prev) =>
+      prev.map((e) => (e.id === emp.id ? { ...e, status: nextStatus, user: { ...e.user, isActive: nextActive } } : e))
+    );
+    setTrackingRows((prev) =>
+      prev.map((e) => (e.id === emp.id ? { ...e, status: nextStatus, user: { ...e.user, isActive: nextActive } } : e))
+    );
     try {
       await api.put(`/employees/${emp.id}`, {
-        isActive: !emp.user.isActive,
-        status: !emp.user.isActive ? 'ACTIVE' : 'INACTIVE',
+        isActive: nextActive,
+        status: nextStatus,
       });
       toast.success('Employee status updated');
-      loadData();
     } catch (err) {
+      setEmployees(prevEmployees);
+      setTrackingRows(prevTracking);
       toast.error(getErrorMessage(err));
     }
   };
@@ -245,46 +263,198 @@ export function EmployeesPage() {
     const next = has
       ? role.permissionCodes.filter((c) => c !== permCode)
       : [...role.permissionCodes, permCode];
+    const prevRolesData = rolesData;
+    setRolesData((prev) => ({
+      ...prev,
+      roles: prev.roles.map((r) => (r.id === role.id ? { ...r, permissionCodes: next } : r)),
+    }));
     try {
       const res = await api.put(`/employees/roles/${role.id}/permissions`, { permissionCodes: next });
-      setRolesData(res.data.data);
+      if (res.data?.data) setRolesData(res.data.data);
       toast.success(`Updated permissions for ${role.displayName}`);
     } catch (err) {
+      setRolesData(prevRolesData);
       toast.error(getErrorMessage(err));
     }
+  };
+
+  const ROLE_TONES = {
+    SUPER_ADMIN: 'danger',
+    STORE_MANAGER: 'warning',
+    INVENTORY_MANAGER: 'info',
+    BILLING_MANAGER: 'accent',
+  };
+
+  const ROLE_ICONS = {
+    SUPER_ADMIN: CheckCircle,
+    STORE_MANAGER: CheckCircle,
+    INVENTORY_MANAGER: Key,
+    BILLING_MANAGER: Lock,
+  };
+
+  const handleRoleChange = async (emp, newRoleId) => {
+    const nextRoleId = Number(newRoleId);
+    const nextRole = rolesData.roles.find((r) => Number(r.id) === nextRoleId);
+    if (!nextRole || Number(emp.user?.role?.id || emp.user?.roleId) === nextRoleId) return;
+
+    const prevRole = emp.user?.role;
+    const prevEmployees = employees;
+    const prevTracking = trackingRows;
+    const syncDesignation =
+      !emp.designation ||
+      emp.designation === 'Staff' ||
+      emp.designation === prevRole?.displayName ||
+      emp.designation === prevRole?.name;
+    const nextDesignation = syncDesignation ? nextRole.displayName : emp.designation;
+
+    const patchRow = (row) =>
+      row.id === emp.id
+        ? {
+            ...row,
+            designation: nextDesignation,
+            user: {
+              ...row.user,
+              roleId: nextRoleId,
+              role: nextRole,
+            },
+          }
+        : row;
+
+    // Optimistic update for instant UI response
+    setEmployees((prev) => prev.map(patchRow));
+    setTrackingRows((prev) => prev.map(patchRow));
+
+    try {
+      const res = await api.put(`/employees/${emp.id}`, { roleId: nextRoleId });
+      const serverEmp = res?.data?.data;
+      if (serverEmp) {
+        setEmployees((prev) => prev.map((e) => (e.id === emp.id ? { ...e, ...serverEmp } : e)));
+        setTrackingRows((prev) =>
+          prev.map((e) =>
+            e.id === emp.id ? { ...e, designation: serverEmp.designation, user: serverEmp.user || e.user } : e
+          )
+        );
+      }
+      toast.success(`${emp.user?.fullName}'s role updated to ${nextRole.displayName}`);
+    } catch (err) {
+      setEmployees(prevEmployees);
+      setTrackingRows(prevTracking);
+      toast.error(getErrorMessage(err));
+    }
+  };
+
+  const handleQuickDeactivate = async (emp) => {
+    if (!window.confirm(`Deactivate ${emp.user?.fullName}? They will lose login access.`)) return;
+    await toggleActive(emp);
   };
 
   const staffColumns = [
     {
       key: 'employeeCode',
       label: 'Staff',
+      minWidth: 200,
       render: (r) => (
         <div>
-          <div className="font-medium">{r.user?.fullName}</div>
+          <div className="font-medium flex items-center gap-1.5">
+            {r.user?.fullName}
+            {r.user?.role?.name === 'SUPER_ADMIN' && (
+              <Shield className="h-3.5 w-3.5" style={{ color: 'var(--color-danger)' }} title="Super Admin" />
+            )}
+          </div>
           <div className="font-mono-num text-[11px]" style={{ color: 'var(--color-ink-muted)' }}>
             {r.employeeCode} · {r.user?.email}
           </div>
         </div>
       ),
     },
-    { key: 'designation', label: 'Role / Designation', render: (r) => <Badge tone="accent">{r.user?.role?.displayName}</Badge> },
+    {
+      key: 'designation',
+      label: 'Role / Designation',
+      minWidth: 180,
+      render: (r) => {
+        const roleName = r.user?.role?.name;
+        const roleDisplay = r.user?.role?.displayName;
+        const Icon = ROLE_ICONS[roleName] || CheckCircle;
+        const tone = ROLE_TONES[roleName] || 'neutral';
+        const canEdit = hasPermission('employees.manage') && roleName !== 'SUPER_ADMIN';
+
+        return (
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
+              <Icon className="h-3.5 w-3.5 shrink-0" style={{ color: `var(--color-${tone}-text)` }} />
+              <Badge tone={tone} className="capitalize">{roleDisplay || roleName || '—'}</Badge>
+            </div>
+            {canEdit && (
+              <select
+                value={r.user?.role?.id || ''}
+                onChange={(e) => handleRoleChange(r, e.target.value)}
+                className="w-full md:w-48 rounded-md border px-2 py-1 text-xs font-mono-num cursor-pointer"
+                title="Change role"
+              >
+                {rolesData.roles
+                  .filter((role) => role.name !== 'SUPER_ADMIN' || role.id === r.user?.role?.id)
+                  .map((role) => (
+                    <option key={role.id} value={role.id}>
+                      {role.displayName}
+                    </option>
+                  ))}
+              </select>
+            )}
+          </div>
+        );
+      },
+    },
     { key: 'salary', label: 'Monthly Salary', align: 'right', mono: true, render: (r) => formatINR(r.salary || 0) },
     { key: 'phone', label: 'Phone', mono: true, render: (r) => r.user?.phone || '—' },
     { key: 'lastLogin', label: 'Last Login', mono: true, render: (r) => formatDateTimeIN(r.user?.lastLoginAt) },
     {
       key: 'status',
       label: 'Status',
-      render: (r) => <Badge tone={r.user?.isActive ? 'success' : 'danger'}>{r.user?.isActive ? 'ACTIVE' : 'INACTIVE'}</Badge>,
+      minWidth: 100,
+      render: (r) => (
+        <div className="flex items-center gap-2">
+          <Badge tone={r.user?.isActive ? 'success' : 'danger'}>
+            {r.user?.isActive ? 'ACTIVE' : 'INACTIVE'}
+          </Badge>
+          {hasPermission('employees.manage') && r.user?.role?.name !== 'SUPER_ADMIN' && (
+            <Button
+              variant="ghost"
+              size="xs"
+              onClick={() => handleQuickDeactivate(r)}
+              className="h-6 px-2"
+              title={r.user?.isActive ? 'Deactivate' : 'Activate'}
+            >
+              {r.user?.isActive ? <Xmark className="h-3 w-3" /> : <CheckCircle className="h-3 w-3" />}
+            </Button>
+          )}
+        </div>
+      ),
     },
     {
       key: 'actions',
       label: 'Actions',
       align: 'right',
+      minWidth: 100,
       render: (r) =>
         hasPermission('employees.manage') && r.user?.role?.name !== 'SUPER_ADMIN' && (
-          <Button variant="secondary" size="sm" onClick={() => toggleActive(r)}>
-            {r.user?.isActive ? 'Deactivate' : 'Activate'}
-          </Button>
+          <div className="flex items-center justify-end gap-1.5">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => toggleActive(r)}
+              className="whitespace-nowrap"
+            >
+              {r.user?.isActive ? 'Deactivate' : 'Activate'}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setOverviewEmp(r)}
+              title="View full employee overview"
+            >
+              <Eye className="h-3.5 w-3.5" />
+            </Button>
+          </div>
         ),
     },
   ];
@@ -395,7 +565,7 @@ export function EmployeesPage() {
           {[
             { id: 'attendance', label: 'Daily Attendance', icon: CalendarCheck },
             { id: 'payroll', label: 'Salary & Payroll', icon: Wallet },
-            { id: 'work', label: 'Work Done Today', icon: Suitcase },
+            { id: 'work', label: 'Work Done', icon: Suitcase },
             { id: 'staff', label: 'Staff Directory', icon: Group },
             { id: 'audit', label: 'Audit Logs', icon: TaskList },
             { id: 'permissions', label: 'Role Permissions', icon: Shield },
